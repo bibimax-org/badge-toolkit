@@ -1,16 +1,43 @@
-# badge-toolkit
+# Badge Toolkit : créer et imprimer des badges ronds et des pins pour presse à badges
 
-**[Utiliser l'application en ligne](https://bibimax-org.github.io/badge-toolkit/)**
+**[Utiliser l'application en ligne](https://bibimax-org.github.io/badge-toolkit/)** : gratuit, sans compte ni installation.
 
-Création de badges ronds de 25 à 75 mm et de planches A4 à imprimer, tailles mélangées ou non.
-Tout tient dans `badges.html` : ni installation ni serveur, les images restent dans le navigateur.
+Badge Toolkit est un logiciel gratuit et libre pour **créer des badges personnalisés** (badges à épingle, pins ronds, *buttons*)
+et **imprimer les planches A4** à découper pour une **machine à badges**. On place sa photo ou son logo dans le cercle,
+on ajoute un texte, et on obtient un PDF à la bonne taille, prêt à imprimer.
 
-Pour l'utiliser sans connexion, télécharger `badges.html` et l'ouvrir dans Chrome, Edge ou Firefox (Linux ou Windows).
+- **Tailles de badge** : 25, 32, 37, 44, 56, 58 et 75 mm, avec un diamètre de découpe réglable.
+- **Image** : placer, zoomer, tourner, retoucher (pinceau, gomme, baguette magique, luminosité, couleurs).
+- **Texte** : droit ou en arc de cercle, déplaçable à la souris, avec 12 polices intégrées.
+- **Impression** : planche PDF A4, tailles mélangées sur la même feuille pour économiser le papier, ou PNG à 1200 ppp.
+- **Vie privée** : les images restent dans le navigateur, rien n'est envoyé.
+- **Hors connexion** : tout tient dans un fichier, `badges.html`, à télécharger et à ouvrir dans Chrome, Edge ou Firefox
+  (Linux ou Windows).
 
-## Utilisation
+## Pour quelle machine à badges ?
+
+Pour les presses à badges manuelles qui assemblent une coque en métal, un papier rond imprimé et un film transparent :
+par exemple une presse VEVOR 32 mm et 58 mm avec son coupe-cercle, ou un modèle équivalent d'une autre marque.
+
+Le papier est plus large que le badge, car son bord se replie derrière. Diamètres de découpe proposés au départ :
+
+| Badge fini | 25 mm | 32 mm | 37 mm | 44 mm | 56 mm | 58 mm | 75 mm |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Papier à découper** | 35 mm | 44 mm | 48 mm | 54 mm | 66,5 mm | 70 mm | 86 mm |
+
+Ce diamètre varie d'une presse à l'autre : mesurer un papier fourni avec la machine, et corriger la valeur dans
+l'application si besoin. Ce projet n'est lié à aucun fabricant.
+
+## In English
+
+Badge Toolkit is a free, open source **button maker** and **pin-back badge design tool** that runs in the browser. Place a
+picture, add straight or curved text, then print a true-to-size A4 PDF sheet for your button press or badge machine
+(25, 32, 37, 44, 56, 58 and 75 mm). It works offline and your images never leave your computer. The interface is in French.
+
+## Comment créer et imprimer un badge
 
 1. Choisir la taille du badge et vérifier la découpe : c'est le diamètre de l'emporte-pièce, qui varie d'une presse à
-   l'autre. Ouvrir, déposer ou coller une image, la placer, la zoomer et la tourner. Ajouter du texte au besoin, droit ou en arc ;
+   l'autre. Ouvrir, déposer ou coller une image, la placer, la zoomer et la tourner. Ajouter du texte au besoin, droit ou en arc, et le faire glisser où il faut ;
    un texte sur fond uni suffit, sans image.
 2. Choisir la couleur de fond et le contenu de la couronne, entre la face visible et la découpe : l'image, la couleur unie, ou les bords
    de l'image étirés vers l'extérieur.
@@ -29,7 +56,8 @@ comprises), que « Ouvrir une planche… » relit ailleurs.
 
 ## Développement
 
-Le code de l'application est au début de `badges.html`. La bibliothèque jsPDF 4.2.1 (MIT), minifiée, est à la fin.
+Le code de l'application est au début de `badges.html`. La bibliothèque jsPDF 4.2.1 (MIT), minifiée,
+et les polices sont à la fin. Le fichier doit rester sous 1 Mio, limite du ConfigMap qui le livre au site interne.
 
 ### Tests
 
@@ -61,3 +89,4 @@ Le serveur nginx et l'adresse sont décrits dans le dépôt du cluster, privé.
 ## Licence
 
 [MIT](LICENSE). La bibliothèque jsPDF, incluse dans `badges.html`, garde ses propres mentions de licence.
+Les polices intégrées ont les leurs : [LICENSES-POLICES.txt](LICENSES-POLICES.txt).

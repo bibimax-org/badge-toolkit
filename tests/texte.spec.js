@@ -1,11 +1,11 @@
 const fs = require('node:fs');
-const {test, expect, URL_APP, ready, saved, open, ring, save, near, GREEN, PINK} = require('./commun');
+const {test, expect, URL_APP, ready, saved, open, ring, font, save, near, GREEN, PINK} = require('./commun');
 const {image, readPng} = require('./outils');
 
 const WHITE = [255, 255, 255], BLUE = [0, 0, 255], RED = [255, 0, 0];
 const setRange = (app, id, value) => app.locator('#' + id).fill(String(value));
 const colors = async (app, points, button = '#export') => (await readPng(app, (await save(app, button)).path, points)).at;
-const showTexts = app => app.locator('#texts summary').click();
+const showTexts = app => app.locator('#texts > summary').click();
 
 /* Zone occupée par une couleur dans le PNG exporté : bornes en mm, distances au centre et angles (0° = en haut) */
 async function zone(app, path, [r, g, b]) {
@@ -123,7 +123,7 @@ test('texte droit : hauteur réglable, et réduit quand il est trop long', async
   await expect(app.locator('#textHint')).toBeEmpty();
   await expect(app.locator('#sizeTop')).toBeHidden();   // réglages d'une ligne vide
   for (const id of ['textTop', 'textMid', 'textBot']) await app.locator('#' + id).fill('Éàgj WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW');
-  await setRange(app, 'sizeTop', 14);
+  await setRange(app, 'sizeTop', 10);
   await expect(app.locator('#textHint')).toContainText('réduit');
   z = await zone(app, (await save(app, '#export')).path, PINK);
   expect(z.n).toBeGreaterThan(500);
@@ -168,7 +168,7 @@ test('rotation et texte : retrouvés dans le fichier de sauvegarde, sans gêner 
   await app.locator('#textTop').press('Home');
   await app.locator('#textTop').pressSequentially('A ');   // le curseur ne doit pas sauter à la fin
   await expect(app.locator('#textTop')).toHaveValue('A Lyon');
-  await app.locator('#font').selectOption('serif');
+  await font(app, 'serif');
   await app.locator('#bold').uncheck();
   await save(app, '#export');
   await app.locator('#tabSheet').click();
@@ -182,7 +182,7 @@ test('rotation et texte : retrouvés dans le fichier de sauvegarde, sans gêner 
   await other.locator('#pages .badge').first().click();
   await expect(other.locator('#rot')).toHaveValue('30');
   await expect(other.locator('#textTop')).toHaveValue('A Lyon');
-  await expect(other.locator('#font')).toHaveValue('serif');
+  await expect(other.locator('#fontName')).toHaveText('Classique');
   await expect(other.locator('#bold')).not.toBeChecked();
   await context.close();
 });
