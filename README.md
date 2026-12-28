@@ -19,6 +19,8 @@ Tout tient dans `badges.html` : ni installation ni serveur, les images restent d
 
 Le travail (planche, badges modifiables, éditeur) est enregistré automatiquement dans le navigateur, sur cet
 ordinateur seulement. Le site en ligne et le fichier local ont chacun leur propre enregistrement.
+Pour changer d'ordinateur ou garder une copie : « Enregistrer la planche… » crée un fichier `.badges` (images
+comprises), que « Ouvrir une planche… » relit ailleurs.
 
 ## Développement
 
