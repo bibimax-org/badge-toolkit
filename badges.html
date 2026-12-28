@@ -96,6 +96,7 @@ input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;bo
 #list .off{opacity:.5}
 #list .tools{display:flex;gap:4px;align-items:center;margin-top:4px}
 #list button{padding:2px 8px}
+#cutSize{width:74px;font:inherit;padding:6px;border:1px solid #9aa6b0;border-radius:6px}
 #list input[type=number]{width:58px;font:inherit;padding:2px 4px}
 #pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 #pages svg{display:block;width:100%;max-width:480px;margin:auto;background:#fff;box-shadow:0 1px 5px #0003}
@@ -135,7 +136,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <div id="brushRing" hidden></div>
     </div>
     <div class="row views" role="group" aria-label="Affichage">
-      <button id="viewCut" aria-pressed="true">Découpe 32 / 44 mm</button>
+      <button id="viewCut" aria-pressed="true">Découpe <span class="faceMm"></span> / <span class="cutMm"></span> mm</button>
       <button id="viewFinished" aria-pressed="false">Badge fini</button>
     </div>
     <div class="row views" role="group" aria-label="Outils">
@@ -172,12 +173,20 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <label class="file">Ouvrir une image…<input type="file" id="open" accept="image/*"></label>
     </div>
     <div>
+      <h2>Taille du badge</h2>
+      <div class="row">
+        <label class="opt">Face visible <select id="face"></select></label>
+        <label class="opt">Découpe <input type="number" id="cutSize" step="0.5"> mm</label>
+      </div>
+      <p class="hint">Découpe : le diamètre de ton emporte-pièce. Il varie d'une presse à l'autre.</p>
+    </div>
+    <div>
       <h2>Position, zoom et rotation</h2>
       <input type="range" id="zoom" min="-4" max="4" step="0.01" value="0" aria-label="Zoom">
       <div class="row">
         <button id="center">Centrer</button>
-        <button id="fill32">Remplir 32 mm</button>
-        <button id="fill44">Remplir 44 mm</button>
+        <button id="fill32">Remplir <span class="faceMm"></span> mm</button>
+        <button id="fill44">Remplir <span class="cutMm"></span> mm</button>
       </div>
       <label class="tone">Rotation <input type="range" id="rot" min="-180" max="180" step="1" value="0"><output></output></label>
       <div class="row turn">
@@ -203,7 +212,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <button id="toneReset">Remettre à zéro</button>
     </details>
     <fieldset>
-      <legend>Couronne, de 32 à 44 mm</legend>
+      <legend>Couronne, de <span class="faceMm"></span> à <span class="cutMm"></span> mm</legend>
       <label class="check"><input type="radio" name="ring" value="image" checked> <span>L'image, complétée par la couleur de fond</span></label>
       <label class="check"><input type="radio" name="ring" value="color"> <span>Couleur de fond unie</span></label>
       <label class="check"><input type="radio" name="ring" value="stretch"> <span>Bords de l'image étirés vers l'extérieur</span></label>
@@ -250,7 +259,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     </div>
     <button class="main" id="export">Enregistrer le PNG et l'ajouter à la planche</button>
     <button id="exportNew" hidden>Enregistrer comme nouveau badge</button>
-    <p class="hint">Cercle de 32 mm : face visible. Cercle de 44 mm : découpe. Les cercles n'apparaissent pas dans le PNG.</p>
+    <p class="hint">Cercle de <span class="faceMm"></span> mm : face visible. Cercle de <span class="cutMm"></span> mm : découpe. Les cercles n'apparaissent pas dans le PNG.</p>
   </div>
 </section>
 
@@ -263,15 +272,15 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <p class="hint" id="editHint">Clique sur un badge, sur la planche ou dans la liste, pour le modifier.</p>
     <ul id="list"></ul>
     <p class="hint" id="listEmpty">Aucun badge pour l'instant. Crées-en un ou ajoute des PNG déjà enregistrés.</p>
-    <label>Badges par feuille
+    <label>Espace entre les badges
       <select id="grid">
-        <option value="15">15 (espacés)</option>
-        <option value="20" selected>20</option>
-        <option value="24">24 (marges de 9 mm)</option>
+        <option value="15">Large (8 mm)</option>
+        <option value="20" selected>Normal (4 mm)</option>
+        <option value="24">Serré (3 mm, marges de 9 mm)</option>
       </select>
     </label>
     <label class="check"><input type="checkbox" id="ruler" checked> <span>Réglette de 100 mm dans la marge, pour vérifier l'échelle</span></label>
-    <label class="check"><input type="checkbox" id="cut" checked> <span>Trait de coupe gris à 44 mm</span></label>
+    <label class="check"><input type="checkbox" id="cut" checked> <span>Trait de coupe gris</span></label>
     <div class="row">
       <span id="total" class="hint" role="status"></span>
       <button id="clear">Vider la planche…</button>
@@ -298,7 +307,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
 
     <h3>En bref</h3>
     <ol>
-      <li>Dans « Créer un badge », ouvre une image, dépose-la dans la page ou colle-la avec <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+      <li>Dans « Créer un badge », ouvre une image, dépose-la dans la page ou colle-la avec <kbd>Ctrl</kbd>+<kbd>V</kbd>. Choisis la taille du badge.</li>
       <li>Déplace-la, zoome et tourne-la si besoin, jusqu'à ce que le sujet tienne dans le petit cercle.</li>
       <li>Clique sur « Enregistrer le PNG et l'ajouter à la planche ». Recommence pour chaque badge.</li>
       <li>Dans « Planche PDF », choisis le nombre d'exemplaires, puis « Créer le PDF ».</li>
@@ -315,11 +324,19 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
         </g>
       </svg>
       <div>
+        <p>Exemple pour un badge de 32 mm :</p>
         <p><strong>32 mm</strong> : ce qu'on verra sur le badge fini. Garde l'important à l'intérieur.</p>
         <p><strong>44 mm</strong> : le trait de découpe. La couronne entre les deux se replie derrière le badge.</p>
         <p>Le bouton « Badge fini », sous l'image, montre le résultat une fois monté.</p>
       </div>
     </div>
+
+    <h3>Choisir la taille</h3>
+    <ul>
+      <li>Choisis la face visible, puis vérifie la découpe : elle doit être égale au diamètre de ton emporte-pièce. L'application retient ta valeur pour chaque taille.</li>
+      <li>Si tu changes la taille d'un badge, l'image et le texte suivent en proportion.</li>
+      <li>Une planche peut mélanger les tailles : les badges sont rangés pour utiliser le moins de feuilles possible.</li>
+    </ul>
 
     <h3>Remplir la couronne</h3>
     <ul>
@@ -350,7 +367,8 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <h3>Préparer la planche</h3>
     <ul>
       <li>Clique sur un badge pour le modifier. Décoche-le pour ne pas l'imprimer, sans le perdre.</li>
-      <li>20 badges tiennent sur une feuille. Choisis 15 pour découper plus à l'aise, ou 24 si ton imprimante accepte des marges de 9 mm.</li>
+      <li>Une feuille contient 20 badges de 32 mm. Élargis l'espace pour découper plus à l'aise, ou resserre-le pour en mettre 24, si ton imprimante accepte des marges de 9 mm.</li>
+      <li>Les badges sont en rangées droites, sauf si les mettre en quinconce économise une feuille.</li>
       <li>« Ajouter des PNG existants » reprend des badges déjà enregistrés.</li>
     </ul>
 
@@ -379,18 +397,18 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
 <script>
 'use strict';
 /* Toutes les dimensions sont en millimètres. */
-const FACE = 32, CUT = 44;
-const VIEWS = {cut: 56, finished: 38};   // largeur montrée par l'aperçu
-const PNG_PX = 2079;               // 44 mm à 1200 ppp
-const PDF_PX = 1040;               // 44 mm à 600 ppp
+/* Tailles proposées : face visible → découpe courante. Celle-ci dépend de la presse, l'utilisateur peut la changer. */
+const CUTS = {25: 35, 32: 44, 37: 48, 44: 54, 56: 66.5, 58: 70, 75: 86};
+const SIZE = {face: 32, cut: 44};  // taille de départ, et des badges d'avant le choix des tailles
+const CUT_MORE = [3, 25];          // découpe : de 3 à 25 mm de plus que la face
+let cuts = {...CUTS};              // découpes retenues, par face visible
+const pngPx = mm => Math.round(mm / 25.4 * 1200);
+const pdfPx = mm => Math.ceil(mm / 25.4 * 600);
+const RING_PX = 2079;              // couronne étirée : précision suffisante, elle est floue
 const MIN_PPI = 200;
-const PAGE = {w: 210, h: 297};
-/* Dispositions par nombre de badges ; dx, dy = distance entre les centres */
-const GRIDS = {
-  15: {cols: 3, rows: 5, dx: 52, dy: 52},
-  20: {cols: 4, rows: 5, dx: 48, dy: 50},
-  24: {cols: 4, rows: 6, dx: 47, dy: 47},
-};
+const PAGE = {w: 210, h: 297, side: 11};   // side : marge à gauche et à droite, la réglette tient dans celle de gauche
+/* gap = espace entre les badges, end = marge en haut et en bas ; les clés datent des anciens « badges par feuille » */
+const GRIDS = {15: {gap: 8, end: 10}, 20: {gap: 4, end: 10}, 24: {gap: 3, end: 9}};
 /* Réglette de contrôle : verticale, dans la marge gauche (11 mm au plus étroit) */
 const RULER = {x: 7, len: 100, text: 'Cette réglette doit mesurer 100 mm. Sinon, imprimer à 100 %.'};
 const $ = id => document.getElementById(id);
@@ -405,10 +423,15 @@ const PLAIN = {
   font: 'sans', bold: true, textColor: '#ffffff', outline: .3, outlineColor: '#000000',
 };
 /* edit = copie retouchée de l'image, {key, canvas, blob}, ou null si elle est intacte */
-const st = {...NEUTRAL, ...PLAIN, edit: null, img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
+/* face, cut = diamètres de la face visible et de la découpe */
+const st = {...NEUTRAL, ...PLAIN, ...SIZE, edit: null, img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
 let items = [], nextId = 1, picking = false, viewing = 'cut';
 /* editing = badge de la planche en cours de modification ; draft = travail mis de côté pendant ce temps */
 let editing = null, draft = null;
+
+/* Largeur montrée par l'aperçu */
+const viewMm = () => viewing === 'cut' ? st.cut * 56 / 44 : st.face * 38 / 32;
+const mmText = v => String(Math.round(v * 100) / 100).replace('.', ',');
 
 const newKey = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
 
@@ -473,14 +496,14 @@ function inImage([x, y]) {
 }
 
 /* ---------- Texte ----------
-   Il reste à 1,2 mm au moins du bord de la face visible ; trop long, il est réduit pour tenir. */
+   Il reste à distance du bord de la face visible (1,2 mm pour 32 mm) ; trop long, il est réduit pour tenir. */
 const FONTS = {
   sans: 'Arial, "Liberation Sans", Helvetica, sans-serif',
   serif: 'Georgia, "Noto Serif", "Liberation Serif", serif',
   script: '"Segoe Script", "Comic Sans MS", Z003, "URW Chancery L", cursive',
   mono: '"Courier New", "Liberation Mono", monospace',
 };
-const TEXT_R = FACE / 2 - 1.2, EM = 100;   // mesures en em 100 px, réduites ensuite : plus précises qu'en mm
+const EM = 100;   // mesures en em 100 px, réduites ensuite : plus précises qu'en mm
 const LINES = ['Top', 'Mid', 'Bot'];
 const texts = () => LINES.filter(k => st['text' + k].trim());
 const letters = s => globalThis.Intl?.Segmenter ? [...new Intl.Segmenter('fr').segment(s)].map(g => g.segment) : [...s];
@@ -491,7 +514,7 @@ function setFont(ctx) {
 }
 /* Place une ligne : taille réelle (mm par em) et lettres {ch, x, y, a}, avec a l'angle en radians */
 function textLayout(k) {
-  const text = st['text' + k].trim(), chars = letters(text), wanted = st['size' + k], R = TEXT_R - st.outline;
+  const text = st['text' + k].trim(), chars = letters(text), wanted = st['size' + k], R = st.face * .4625 - st.outline;
   setFont(measure);
   const m = measure.measureText(text), up = Math.max(.72, m.actualBoundingBoxAscent / EM), down = Math.max(0, m.actualBoundingBoxDescent / EM);
   const width = m.width / EM, ends = [0];
@@ -530,27 +553,28 @@ function drawTexts(ctx) {
 /* Le badge seul, origine au centre, unité mm : sert à l'aperçu et à l'export. */
 function drawBadge(ctx) {
   ctx.save();
-  disc(ctx, CUT); ctx.clip();
+  disc(ctx, st.cut); ctx.clip();
   ctx.fillStyle = st.color;
-  ctx.fillRect(-CUT, -CUT, 2 * CUT, 2 * CUT);
+  ctx.fillRect(-st.cut, -st.cut, 2 * st.cut, 2 * st.cut);
   if (st.ring === 'stretch' && st.img) {
     // pendant un coup de pinceau, l'aperçu garde la couronne précédente, pour rester fluide
-    const ring = ctx.canvas !== view ? stretchedRing(PNG_PX) : stroke && lastRing || (lastRing = stretchedRing(440));
-    ctx.drawImage(ring, -CUT / 2, -CUT / 2, CUT, CUT);
+    const ring = ctx.canvas !== view ? stretchedRing(RING_PX) : stroke && lastRing || (lastRing = stretchedRing(440));
+    ctx.drawImage(ring, -st.cut / 2, -st.cut / 2, st.cut, st.cut);
   }
-  if (st.ring !== 'image') { disc(ctx, FACE); ctx.clip(); }
+  if (st.ring !== 'image') { disc(ctx, st.face); ctx.clip(); }
   drawImg(ctx);
   drawTexts(ctx);
   ctx.restore();
 }
 
 /* Couronne étirée : chaque rayon prolonge la couleur du bord de l'image (au plus loin, le cercle de
-   32 mm), avec un flou angulaire croissant vers l'extérieur. Rend un carré de 44 mm, vide au centre. */
+   la face visible), avec un flou angulaire croissant vers l'extérieur. Rend un carré de la taille de la découpe, vide au centre. */
 const ANGLES = 2048, BLURS = 12, BLUR_MAX = ANGLES * 5 / 360;
 let lastRing = null;
 const samplers = {};
 function stretchedRing(px) {
-  const n = px < PNG_PX ? 512 : 1024, R = FACE / 2;   // aperçu allégé, pour rester fluide au déplacement
+  const CUT = st.cut;
+  const n = px < RING_PX ? 512 : 1024, R = st.face / 2;   // aperçu allégé, pour rester fluide au déplacement
   if (!samplers[n]) (samplers[n] = newCanvas(n)).getContext('2d', {willReadFrequently: true});
   const src = mmContext(samplers[n], CUT);
   src.fillStyle = st.color;
@@ -558,7 +582,7 @@ function stretchedRing(px) {
   drawImg(src);
   const from = src.getImageData(0, 0, n, n).data;
 
-  /* Départ de chaque rayon : le bord de l'image s'il est avant le cercle de 32 mm */
+  /* Départ de chaque rayon : le bord de l'image s'il est avant le bord de la face visible */
   const w = st.w * st.s / 2, h = st.h * st.s / 2;
   const [ox, oy] = unrotate(-st.x, -st.y);   // centre du badge, vu de l'image
   const inside = Math.abs(ox) < w && Math.abs(oy) < h;
@@ -622,39 +646,40 @@ function mmContext(canvas, mm) {
 }
 function guide(ctx, d) {
   disc(ctx, d);
-  ctx.lineWidth = .22; ctx.setLineDash([]); ctx.strokeStyle = '#fff'; ctx.stroke();
-  ctx.setLineDash([1, 1]); ctx.strokeStyle = '#111'; ctx.stroke();
+  const k = viewMm() / 56;   // même épaisseur à l'écran pour toutes les tailles
+  ctx.lineWidth = .22 * k; ctx.setLineDash([]); ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.setLineDash([k, k]); ctx.strokeStyle = '#111'; ctx.stroke();
   ctx.setLineDash([]);
 }
 /* Face visible seule, avec un relief simulé (affichage seulement, jamais dans le PNG) */
 function paintFinished(ctx) {
-  const R = FACE / 2;
+  const R = st.face / 2, k = st.face / 32;
   const gradient = (x, y, r0, r1, ...stops) => {
     const g = ctx.createRadialGradient(x, y, r0, 0, 0, r1);
     stops.forEach(([at, color]) => g.addColorStop(at, color));
     return g;
   };
   ctx.save();
-  ctx.translate(.4, .9);
-  ctx.fillStyle = gradient(0, 0, R - 1, R + 1.8, [0, 'rgba(0,0,0,.45)'], [1, 'rgba(0,0,0,0)']);
-  disc(ctx, FACE + 4); ctx.fill();   // ombre portée
+  ctx.translate(.4 * k, .9 * k);
+  ctx.fillStyle = gradient(0, 0, R - k, R + 1.8 * k, [0, 'rgba(0,0,0,.45)'], [1, 'rgba(0,0,0,0)']);
+  disc(ctx, st.face + 4 * k); ctx.fill();   // ombre portée
   ctx.restore();
   ctx.save();
-  disc(ctx, FACE); ctx.clip();
+  disc(ctx, st.face); ctx.clip();
   drawBadge(ctx);
   ctx.fillStyle = gradient(0, 0, R * .7, R, [0, 'rgba(0,0,0,0)'], [.7, 'rgba(0,0,0,.1)'], [1, 'rgba(0,0,0,.45)']);
-  ctx.fillRect(-R, -R, FACE, FACE);  // bord qui tourne
+  ctx.fillRect(-R, -R, st.face, st.face);  // bord qui tourne
   ctx.fillStyle = gradient(-R * .4, -R * .5, 0, R * .95, [0, 'rgba(255,255,255,.38)'], [.35, 'rgba(255,255,255,.1)'], [.7, 'rgba(255,255,255,0)']);
-  ctx.fillRect(-R, -R, FACE, FACE);  // reflet
+  ctx.fillRect(-R, -R, st.face, st.face);  // reflet
   ctx.restore();
 }
 function paint() {
-  const ctx = mmContext(view, VIEWS[viewing]);
+  const ctx = mmContext(view, viewMm());
   if (stroke) ctx.imageSmoothingQuality = 'low';   // fluidité pendant le trait
   if (viewing === 'finished') return paintFinished(ctx);
   ctx.globalAlpha = .25; drawImg(ctx); ctx.globalAlpha = 1;
   drawBadge(ctx);
-  guide(ctx, FACE); guide(ctx, CUT);
+  guide(ctx, st.face); guide(ctx, st.cut);
 }
 let queued = false;
 function refresh() {
@@ -663,12 +688,19 @@ function refresh() {
   for (const id of ['zoom', 'center', 'fill32', 'fill44', 'pick', 'rot', 'turn']) $(id).disabled = !has;
   $('straight').disabled = !has || !st.rot;
   $('export').disabled = $('exportNew').disabled = !has && !written.length;   // un texte sur fond uni suffit
+  $('face').value = st.face;
+  $('cutSize').min = st.face + CUT_MORE[0]; $('cutSize').max = st.face + CUT_MORE[1];
+  $('cutSize').value = st.cut;
+  for (const e of document.querySelectorAll('.faceMm')) e.textContent = mmText(st.face);
+  for (const e of document.querySelectorAll('.cutMm')) e.textContent = mmText(st.cut);
+  for (const [id, min, max] of [['sizeTop', 1.5, 14], ['sizeMid', 1.5, 14], ['sizeBot', 1.5, 14], ['upMid', -13, 13], ['outline', 0, 1]])
+    Object.assign($(id), {min: min * st.face / 32, max: max * st.face / 32});
   for (const k in PLAIN) {
     const prop = k === 'bold' ? 'checked' : 'value';
     if ($(k)[prop] !== String(st[k])) $(k)[prop] = st[k];   // sinon le curseur de saisie sauterait
   }
   $('rot').nextElementSibling.value = Math.round(st.rot) + '°';
-  for (const k of ['sizeTop', 'sizeMid', 'sizeBot', 'upMid', 'outline']) $(k).nextElementSibling.value = String(st[k]).replace('.', ',') + ' mm';
+  for (const k of ['sizeTop', 'sizeMid', 'sizeBot', 'upMid', 'outline']) $(k).nextElementSibling.value = mmText(st[k]) + ' mm';
   $('texted').textContent = written.length ? ' (actif)' : '';
   const hint = written.some(k => textLayout(k).size < st['size' + k]) ? 'Texte réduit pour tenir dans la face visible.' : '';
   if ($('textHint').textContent !== hint) $('textHint').textContent = hint;
@@ -683,7 +715,7 @@ function refresh() {
   const toned = toneFilter() !== 'none';
   $('toneReset').disabled = !toned;
   $('toned').textContent = toned ? ' (actives)' : '';
-  if (has) $('zoom').value = Math.log2(st.s / fillScale(CUT));
+  if (has) $('zoom').value = Math.log2(st.s / fillScale(st.cut));
   const ppi = has ? Math.round(25.4 / st.s * (st.edit ? Math.min(1, st.edit.canvas.width / st.w) : 1)) : Infinity;
   const msg = ppi < MIN_PPI ? `Image agrandie à ${ppi} ppp : elle risque d'être floue à l'impression.` : '';
   if ($('ppi').textContent !== msg) $('ppi').textContent = msg;
@@ -694,6 +726,27 @@ function refresh() {
 /* ---------- Éditeur ---------- */
 const fillScale = d => d / Math.min(st.w, st.h);
 function fill(d) { st.s = fillScale(d); st.x = st.y = 0; refresh(); }
+/* Change la taille en gardant le cadrage de la face visible. Si l'image couvrait toute la découpe, elle est agrandie
+   juste ce qu'il faut pour la couvrir encore. Repart de l'état d'avant le premier changement : revenir en arrière
+   ne laisse aucun écart. */
+const SCALED = ['x', 'y', 's', 'sizeTop', 'sizeMid', 'sizeBot', 'upMid', 'outline'];
+let resized = null;   // {from, to} : avant le premier changement de taille, après le dernier
+function resize(face, cut) {
+  const keep = ['img', 'w', 'h', 'rot', 'face', 'cut', ...SCALED], pick = () => Object.fromEntries(keep.map(k => [k, st[k]]));
+  const from = resized && keep.every(k => st[k] === resized.to[k]) ? resized.from : pick();
+  Object.assign(st, from);
+  if (face !== from.face || cut !== from.cut) {
+    const k = face / from.face, zoom = [k];
+    if (st.img) {
+      const [ox, oy] = unrotate(st.x, st.y), spare = [st.w * st.s / 2 - Math.abs(ox), st.h * st.s / 2 - Math.abs(oy)];
+      if (Math.min(...spare) >= from.cut / 2 - 1e-6) zoom.push(...spare.map(v => cut / 2 / v));
+    }
+    for (const key of SCALED) st[key] *= 'xys'.includes(key) ? Math.max(...zoom) : k;
+    Object.assign(st, {face, cut});
+  }
+  resized = {from, to: pick()};
+  refresh();
+}
 /* Tourne autour du centre du badge : ce qui est au milieu y reste */
 function rotateTo(deg) {
   deg -= 360 * Math.round(deg / 360);
@@ -703,7 +756,7 @@ function rotateTo(deg) {
 }
 /* Zoome en gardant fixe le point (px, py) du badge */
 function zoomTo(s, px = 0, py = 0) {
-  const base = fillScale(CUT);
+  const base = fillScale(st.cut);
   s = Math.min(base * 16, Math.max(base / 16, s));
   const k = s / st.s;
   st.x = px + (st.x - px) * k;
@@ -713,7 +766,7 @@ function zoomTo(s, px = 0, py = 0) {
 }
 function pointMm(e) {
   const r = view.getBoundingClientRect();
-  const mm = VIEWS[viewing];
+  const mm = viewMm();
   return [((e.clientX - r.left) / r.width - .5) * mm, ((e.clientY - r.top) / r.height - .5) * mm];
 }
 /* L'image garde son fichier (copié en mémoire) et une clé, pour l'enregistrement dans le navigateur */
@@ -738,7 +791,7 @@ async function openImage(file) {
     forgetHistory();
     if (!editing) $('name').value = 'badge ' + file.name.replace(/\.[^.]+$/, '');
     setPicking(false);
-    fill(CUT);
+    fill(st.cut);
     view.focus();
   } catch (e) { toast(e.message); }
 }
@@ -957,7 +1010,7 @@ function showRing(e) {
   const on = st.img && !picking && ['brush', 'eraser', 'restore'].includes(tool) && e.type !== 'pointerleave';
   $('brushRing').hidden = !on;
   if (!on) return;
-  const box = view.getBoundingClientRect(), d = $('size').value / VIEWS[viewing] * box.width;
+  const box = view.getBoundingClientRect(), d = $('size').value / viewMm() * box.width;
   Object.assign($('brushRing').style, {left: e.clientX - box.left + 'px', top: e.clientY - box.top + 'px', width: d + 'px', height: d + 'px'});
 }
 view.addEventListener('pointerleave', showRing);
@@ -1008,12 +1061,19 @@ view.addEventListener('keydown', e => {
   refresh();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setPicking(false); });
-$('zoom').oninput = e => zoomTo(fillScale(CUT) * 2 ** e.target.value);
+$('zoom').oninput = e => zoomTo(fillScale(st.cut) * 2 ** e.target.value);
 $('center').onclick = () => { st.x = st.y = 0; refresh(); };
-$('fill32').onclick = () => fill(FACE);
-$('fill44').onclick = () => fill(CUT);
+$('fill32').onclick = () => fill(st.face);
+$('fill44').onclick = () => fill(st.cut);
 for (const id in NEUTRAL) $(id).oninput = e => { st[id] = +e.target.value; refresh(); };
 $('toneReset').onclick = () => { Object.assign(st, NEUTRAL); refresh(); };
+for (const face in CUTS) $('face').append(new Option(`${face} mm`, face));
+$('face').onchange = e => resize(+e.target.value, cuts[e.target.value]);
+$('cutSize').onchange = e => {
+  const [min, max] = CUT_MORE.map(v => st.face + v), v = Math.round(Math.min(max, Math.max(min, +e.target.value || cuts[st.face])) * 10) / 10;
+  cuts[st.face] = v;   // proposée ensuite pour cette taille
+  resize(st.face, v);
+};
 $('rot').oninput = e => rotateTo(+e.target.value);
 $('turn').onclick = () => rotateTo(st.rot + 90);
 $('straight').onclick = () => rotateTo(0);
@@ -1071,7 +1131,7 @@ $('cancel').onclick = () => { stopEditing(); show(true); };
 const toBlob = (c, type, q) => new Promise((ok, ko) =>
   c.toBlob(b => b ? ok(b) : ko(new Error("Le navigateur n'a pas pu créer l'image.")), type, q));
 
-/* Inscrit 1200 ppp dans le PNG (bloc pHYs, après IHDR) pour qu'il s'ouvre à 44 mm ailleurs. */
+/* Inscrit 1200 ppp dans le PNG (bloc pHYs, après IHDR) pour qu'il s'ouvre à la bonne taille ailleurs. */
 async function withDpi(blob, dpi) {
   const src = new Uint8Array(await blob.arrayBuffer());
   const chunk = new Uint8Array(21), dv = new DataView(chunk.buffer), ppm = Math.round(dpi / .0254);
@@ -1102,16 +1162,16 @@ function uniqueName(name, except) {
 async function save(target) {
   $('export').disabled = $('exportNew').disabled = true;
   try {
-    const c = newCanvas(PNG_PX), source = {...st};
+    const c = newCanvas(pngPx(st.cut)), source = {...st};
     owned = null;   // le badge garde cette version de l'image retouchée
-    drawBadge(mmContext(c, CUT));
+    drawBadge(mmContext(c, st.cut));
     const clean = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
     const words = texts().map(k => st['text' + k]).join(' ');
     const name = uniqueName(clean($('name').value) || clean('badge ' + words.slice(0, 60)), target);
     const blob = await withDpi(await toBlob(c, 'image/png'), 1200);
     if (target) {
       const old = target.url;
-      Object.assign(target, {name, source}, await printable(c));
+      Object.assign(target, {name, source}, await printable(c, source.cut));
       URL.revokeObjectURL(old);
       renderSheet();
     } else await addItem(name, c, source);
@@ -1126,20 +1186,29 @@ $('exportNew').onclick = () => save(null);
 
 /* ---------- Planche ---------- */
 /* Badge en JPEG 600 ppp sur fond blanc, prêt pour le PDF. */
-async function printable(picture) {
-  const c = newCanvas(PDF_PX), ctx = c.getContext('2d');
+async function printable(picture, cut) {
+  const px = pdfPx(cut), c = newCanvas(px), ctx = c.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, PDF_PX, PDF_PX);
-  ctx.beginPath(); ctx.arc(PDF_PX / 2, PDF_PX / 2, PDF_PX / 2, 0, 2 * Math.PI); ctx.clip();
-  ctx.drawImage(picture, 0, 0, PDF_PX, PDF_PX);
+  ctx.fillRect(0, 0, px, px);
+  ctx.beginPath(); ctx.arc(px / 2, px / 2, px / 2, 0, 2 * Math.PI); ctx.clip();
+  ctx.drawImage(picture, 0, 0, px, px);
   const jpeg = await toBlob(c, 'image/jpeg', .95);
   return {print: newKey(), url: URL.createObjectURL(jpeg), bytes: new Uint8Array(await jpeg.arrayBuffer())};
 }
 /* source = état de l'éditeur (image d'origine et réglages), pour pouvoir rouvrir le badge */
 async function addItem(name, picture, source) {
-  items.push({id: nextId++, name, source, ...await printable(picture), on: true, qty: 1});
+  items.push({id: nextId++, name, source, ...await printable(picture, source.cut), on: true, qty: 1});
   renderSheet();
+}
+/* Taille d'un PNG existant : lue dans sa résolution si c'est l'une des nôtres (1200 ppp), sinon celle de l'éditeur */
+async function sizeOf(img) {
+  const b = new DataView(await img.blob.slice(0, 62).arrayBuffer());
+  const ours = b.byteLength === 62 && b.getUint32(37) === 0x70485973 && b.getUint32(41) === Math.round(1200 / .0254);
+  if (!ours) return {face: st.face, cut: st.cut};
+  const mm = img.naturalWidth / 1200 * 25.4, off = face => Math.min(Math.abs(cuts[face] - mm), Math.abs(CUTS[face] - mm));
+  const face = Object.keys(CUTS).map(Number).reduce((a, b) => off(b) < off(a) ? b : a);
+  return {face, cut: Math.round(mm * 10) / 10};
 }
 async function addFiles(files) {
   const problems = [];
@@ -1148,24 +1217,115 @@ async function addFiles(files) {
       const img = await loadImage(f), w = img.naturalWidth, h = img.naturalHeight;
       if (Math.abs(w / h - 1) > .01)
         problems.push(`« ${f.name} » n'est pas carré : passe-le d'abord par « Créer un badge ».`);
-      else await addItem(uniqueName(f.name.replace(/\.[^.]+$/, '')), img,
-        {...NEUTRAL, ...PLAIN, img, edit: null, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
+      else {
+        const size = await sizeOf(img);
+        await addItem(uniqueName(f.name.replace(/\.[^.]+$/, '')), img,
+          {...NEUTRAL, ...PLAIN, ...size, img, edit: null, w, h, x: 0, y: 0, s: size.cut / Math.min(w, h), color: '#ffffff', ring: 'image'});
+      }
     } catch (e) { problems.push(e.message); }
   }
   if (problems.length) toast(problems.join(' '));
 }
+/* ---------- Répartition sur les feuilles ----------
+   counts : Map découpe → nombre restant, de la plus grande à la plus petite. Une page est une liste de cercles
+   {c, x, y} : diamètre et centre dans la zone utile W × H. */
+const EPS = 1e-6;
+/* Rangées droites, faciles à découper */
+function packRows(counts, W, H, gap) {
+  const left = new Map(counts), page = [];
+  let y = 0, last = 0;
+  for (;;) {
+    const big = [...left].find(([c, n]) => n && y + c <= H + EPS);
+    if (!big) break;
+    const row = [];
+    let x = 0;
+    for (const [c] of left) while (c <= big[0] && left.get(c) && x + c <= W + EPS) {
+      row.push({c, x: x + c / 2, y: y + big[0] / 2});
+      left.set(c, left.get(c) - 1);
+      x += c + gap;
+    }
+    // rangée d'une seule taille : centrée comme si elle était pleine, pour que les badges ne bougent pas quand on en ajoute
+    const same = row.every(o => o.c === big[0]), full = same ? Math.floor((W + gap + EPS) / (big[0] + gap)) * (big[0] + gap) : x;
+    for (const o of row) o.x += (W - full + gap) / 2;
+    page.push(...row);
+    last = big[0];
+    y += last + gap;
+  }
+  while (last && y + last <= H + EPS) y += last + gap;   // même chose en hauteur
+  for (const o of page) o.y += (H - y + gap) / 2;
+  return page;
+}
+/* Au plus serré : chaque cercle, du plus grand au plus petit (sauf hasard : seed > 0 mélange un peu l'ordre), va le plus haut possible contre deux autres ou un bord */
+function packTight(counts, W, H, gap, seed = 0) {
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;   // toujours la même suite pour un même seed
+  const left = new Map([...counts].filter(([, n]) => n)), page = [], spots = new Map();
+  const inside = (c, x, y) => x >= c / 2 - EPS && y >= c / 2 - EPS && x <= W - c / 2 + EPS && y <= H - c / 2 + EPS;
+  const free = (c, x, y, o) => Math.hypot(x - o.x, y - o.y) >= (c + o.c) / 2 + gap - EPS;
+  for (const c of left.keys()) spots.set(c, inside(c, c / 2, c / 2) ? [[c / 2, c / 2]] : []);
+  for (;;) {
+    const fit = [...left.keys()].filter(c => left.get(c) && spots.get(c).length);
+    if (!fit.length) break;
+    const c = seed ? fit.find(() => random() < .6) || fit[0] : fit[0];
+    const [x, y] = spots.get(c).reduce((a, b) => b[1] < a[1] - 1e-3 || b[1] < a[1] + 1e-3 && b[0] < a[0] ? b : a);
+    const o = {c, x, y};
+    left.set(c, left.get(c) - 1);
+    for (const [d, list] of spots) {
+      const near = list.filter(([x, y]) => free(d, x, y, o)), R = (c + d) / 2 + gap;
+      const add = (px, py) => { if (inside(d, px, py) && page.every(q => free(d, px, py, q))) near.push([px, py]); };
+      for (const wall of [d / 2, W - d / 2]) { const v = Math.sqrt(R * R - (wall - x) ** 2); if (v >= 0) { add(wall, y - v); add(wall, y + v); } }
+      for (const wall of [d / 2, H - d / 2]) { const v = Math.sqrt(R * R - (wall - y) ** 2); if (v >= 0) { add(x - v, wall); add(x + v, wall); } }
+      for (const q of page) {   // tangent à la fois à o et à q
+        const Q = (q.c + d) / 2 + gap, dx = q.x - x, dy = q.y - y, L = Math.hypot(dx, dy);
+        const along = (L * L + R * R - Q * Q) / (2 * L), v = Math.sqrt(R * R - along * along);
+        if (v >= 0) for (const s of [-1, 1]) add(x + (along * dx - s * v * dy) / L, y + (along * dy + s * v * dx) / L);
+      }
+      spots.set(d, near);
+    }
+    page.push(o);
+  }
+  const shift = (k, size) => {
+    const lo = Math.min(...page.map(o => o[k] - o.c / 2)), hi = Math.max(...page.map(o => o[k] + o.c / 2));
+    for (const o of page) o[k] += (size - hi - lo) / 2;
+  };
+  if (page.length) { shift('x', W); shift('y', H); }
+  return page;
+}
+const TRIES = 40;   // ordres essayés quand les tailles sont mélangées
+const packed = new Map();   // pages déjà calculées
+function packPage(counts, W, H, gap, dense) {
+  const some = new Map([...counts].filter(([, n]) => n).map(([c, n]) => [c, Math.min(n, 60)]));   // plus qu'une page n'en contient
+  const key = JSON.stringify([...some, H, gap, dense]);
+  if (packed.has(key)) return packed.get(key);
+  let best = packRows(some, W, H, gap);
+  const total = [...some.values()].reduce((a, n) => a + n, 0), area = page => page.reduce((a, o) => a + o.c * o.c, 0);
+  const tries = !dense ? 0 : some.size > 1 ? TRIES : 1;
+  for (let seed = 0; seed < tries && best.length < total; seed++) for (const turned of [false, true]) {
+    const page = turned ? packTight(some, H, W, gap, seed).map(({c, x, y}) => ({c, x: y, y: x})) : packTight(some, W, H, gap, seed);
+    if (area(page) > area(best) + EPS) best = page;
+  }
+  best.sort((a, b) => Math.abs(a.y - b.y) > .01 ? a.y - b.y : a.x - b.x);
+  if (packed.size > 500) packed.clear();
+  packed.set(key, best);
+  return best;
+}
 /* Liste des pages ; chaque page contient des {it, x, y}, x et y étant le centre du badge. */
 function layout() {
-  const g = GRIDS[$('grid').value], perPage = g.cols * g.rows;
-  const all = items.filter(it => it.on).flatMap(it => Array(it.qty).fill(it)), pages = [];
-  all.forEach((it, i) => {
-    const n = i % perPage;
-    if (!n) pages.push([]);
-    pages.at(-1).push({it,
-      x: PAGE.w / 2 + (n % g.cols - (g.cols - 1) / 2) * g.dx,
-      y: PAGE.h / 2 + (Math.floor(n / g.cols) - (g.rows - 1) / 2) * g.dy});
-  });
-  return pages;
+  const {gap, end} = GRIDS[$('grid').value], W = PAGE.w - 2 * PAGE.side, H = PAGE.h - 2 * end;
+  const queues = new Map();
+  for (const it of items) if (it.on) queues.set(it.source.cut, [...queues.get(it.source.cut) || [], ...Array(it.qty).fill(it)]);
+  const sizes = [...queues.keys()].sort((a, b) => b - a);
+  const all = dense => {
+    const left = new Map(sizes.map(c => [c, queues.get(c).length])), pages = [];
+    while ([...left.values()].some(n => n)) {
+      const page = packPage(left, W, H, gap, dense);
+      for (const {c} of page) left.set(c, left.get(c) - 1);
+      pages.push(page);
+    }
+    return pages;
+  };
+  const rows = all(false), tight = rows.length > 1 ? all(true) : rows;
+  return (tight.length < rows.length ? tight : rows).map(page =>
+    page.map(({c, x, y}) => ({it: queues.get(c).shift(), x: x + PAGE.side, y: y + end})));
 }
 /* Segments [x1, y1, x2, y2] de la réglette : la ligne et une graduation par centimètre */
 function rulerLines() {
@@ -1203,7 +1363,7 @@ function renderList() {
     thumb.setAttribute('aria-label', `Modifier : ${it.name}`);
     const li = el('li', {className: it.on ? '' : 'off'}, on, thumb,
       el('div', {}, el('div', {className: 'name', textContent: it.name}),
-        el('div', {className: 'tools'}, '×', qty,
+        el('div', {className: 'tools'}, el('span', {className: 'hint', textContent: `${mmText(it.source.face)} mm`}), '×', qty,
           btn('up', '↑', 'Monter', i === 0, move(-1)),
           btn('down', '↓', 'Descendre', i === items.length - 1, move(1)),
           btn('del', '✕', 'Retirer de la liste', false, () => { items.splice(i, 1); URL.revokeObjectURL(it.url); if (editing === it) stopEditing(); }))));
@@ -1229,11 +1389,12 @@ function renderPages() {
   $('pages').replaceChildren(...(pages.length ? pages : [[]]).map((p, i) => {
     const s = svg('svg', {viewBox: `0 0 ${PAGE.w} ${PAGE.h}`, role: 'img', 'aria-label': `Page ${i + 1}, ${p.length} badges`});
     for (const {it, x, y} of p) {
+      const cut = it.source.cut;
       const g = svg('g', {class: 'badge'}), tip = svg('title', {});
       tip.textContent = `Modifier « ${it.name} »`;
-      g.append(tip, svg('image', {href: it.url, x: x - CUT / 2, y: y - CUT / 2, width: CUT, height: CUT}));
-      if ($('cut').checked) g.append(svg('circle', {cx: x, cy: y, r: CUT / 2, fill: 'none', stroke: '#aaa', 'stroke-width': .3}));
-      g.append(svg('circle', {class: 'hover', cx: x, cy: y, r: CUT / 2, fill: 'none'}));
+      g.append(tip, svg('image', {href: it.url, x: x - cut / 2, y: y - cut / 2, width: cut, height: cut}));
+      if ($('cut').checked) g.append(svg('circle', {cx: x, cy: y, r: cut / 2, fill: 'none', stroke: '#aaa', 'stroke-width': .3}));
+      g.append(svg('circle', {class: 'hover', cx: x, cy: y, r: cut / 2, fill: 'none'}));
       g.onclick = () => edit(it);   // au clavier : même action sur la vignette de la liste
       s.append(g);
     }
@@ -1264,8 +1425,9 @@ $('pdf').onclick = () => {
       if (i) doc.addPage();
       doc.setDrawColor(170); doc.setLineWidth(.1);
       for (const {it, x, y} of page) {
-        doc.addImage(it.bytes, 'JPEG', x - CUT / 2, y - CUT / 2, CUT, CUT, 'badge' + it.id);
-        if ($('cut').checked) doc.circle(x, y, CUT / 2, 'S');
+        const cut = it.source.cut;
+        doc.addImage(it.bytes, 'JPEG', x - cut / 2, y - cut / 2, cut, cut, 'badge' + it.id);
+        if ($('cut').checked) doc.circle(x, y, cut / 2, 'S');
       }
       if ($('ruler').checked) {
         doc.setDrawColor(0); doc.setLineWidth(.2);
@@ -1329,6 +1491,7 @@ function snapshot() {
     editor: {source: plain(st), name: $('name').value},
     draft: draft && {source: plain(draft.source), name: draft.name},
     editing: editing && editing.id,
+    cuts: {...cuts},
     options: Object.fromEntries(Object.entries(OPTIONS).map(([id, prop]) => [id, $(id)[prop]])),
   };
 }
@@ -1350,6 +1513,7 @@ function usedFiles() {
   return files;
 }
 /* Recharge un travail décrit par snapshot(). Tout est vérifié et décodé avant de remplacer quoi que ce soit. */
+const goodCut = (face, cut) => Number.isFinite(cut) && cut >= +face + CUT_MORE[0] && cut <= +face + CUT_MORE[1];
 async function bringBack(state, files) {
   const check = ok => { if (!ok) throw new Error('contenu invalide'); };
   const images = new Map(), edits = new Map();
@@ -1360,12 +1524,13 @@ async function bringBack(state, files) {
     return {key, blob: img.blob, canvas: canvasOf(img.naturalWidth, img.naturalHeight, img)};
   };
   const source = async s => {
-    s = {...NEUTRAL, ...PLAIN, edit: null, ...s};   // valeurs par défaut : travaux d'avant ces réglages
+    s = {...NEUTRAL, ...PLAIN, ...SIZE, edit: null, ...s};   // valeurs par défaut : travaux d'avant ces réglages
     check(['x', 'y', 's', 'w', 'h', ...Object.keys(NEUTRAL)].every(k => Number.isFinite(s[k])) && s.s > 0);
     check(/^#[0-9a-f]{6}$/i.test(s.color) && ['image', 'color', 'stretch'].includes(s.ring));
     check(Object.keys(PLAIN).every(k => typeof s[k] === typeof PLAIN[k] && (typeof s[k] !== 'number' || Number.isFinite(s[k]))));
     check(s.font in FONTS && [s.textColor, s.outlineColor].every(c => /^#[0-9a-f]{6}$/i.test(c)));
-    check(LINES.every(k => s['size' + k] > 0 && s['size' + k] < 50 && s['text' + k].length < 200) && s.outline >= 0 && s.outline < 5 && Math.abs(s.upMid) < 16);
+    check(LINES.every(k => s['size' + k] > 0 && s['size' + k] < 120 && s['text' + k].length < 200) && s.outline >= 0 && s.outline < 12 && Math.abs(s.upMid) < 50);
+    check(s.face in CUTS && goodCut(s.face, s.cut));
     if (s.img && !images.has(s.img)) {
       check(files.get(s.img) instanceof Blob);
       images.set(s.img, loadImage(files.get(s.img), s.img));
@@ -1391,6 +1556,7 @@ async function bringBack(state, files) {
   for (const it of items) URL.revokeObjectURL(it.url);
   for (const it of list) it.url = URL.createObjectURL(new Blob([it.bytes], {type: 'image/jpeg'}));
   items = list; editing = current; draft = current && aside;
+  cuts = Object.fromEntries(Object.entries(CUTS).map(([f, c]) => [f, goodCut(f, state.cuts?.[f]) ? state.cuts[f] : c]));
   nextId = Math.max(0, ...list.map(it => it.id)) + 1;
   for (const id in OPTIONS) $(id)[OPTIONS[id]] = state.options[id];
   if (!GRIDS[$('grid').value]) $('grid').value = '20';
@@ -1463,7 +1629,7 @@ async function restore() {
 
 /* ---------- Fichier de sauvegarde (.badges) ----------
    JSON : {format, version, state: snapshot(), files: {clé: {type, data en base64}}} */
-const FORMAT = 'badge-toolkit', VERSION = 3;   // 2 : images retouchées au pinceau ; 3 : rotation ou texte
+const FORMAT = 'badge-toolkit', VERSION = 4;   // 2 : images retouchées au pinceau ; 3 : rotation ou texte ; 4 : autre taille
 const toBase64 = blob => new Promise((ok, ko) => {
   const reader = new FileReader();
   reader.onload = () => ok(reader.result.slice(reader.result.indexOf(',') + 1));
@@ -1474,7 +1640,7 @@ $('saveFile').onclick = async () => {
   try {
     await encodeEdits();
     const state = snapshot(), files = {}, all = sources();
-    const version = all.some(s => s.rot || LINES.some(k => s['text' + k])) ? 3 : all.some(s => s.edit) ? 2 : 1;
+    const version = all.some(s => s.face !== SIZE.face || s.cut !== SIZE.cut) ? 4 : all.some(s => s.rot || LINES.some(k => s['text' + k])) ? 3 : all.some(s => s.edit) ? 2 : 1;
     for (const [key, f] of usedFiles())
       files[key] = f instanceof Blob ? {type: f.type, data: await toBase64(f)} : {data: await toBase64(new Blob([f]))};
     const day = new Date(), two = n => String(n).padStart(2, '0');

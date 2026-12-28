@@ -458,7 +458,7 @@ test('stockage du navigateur indisponible : prévenu, mais l\'appli marche', asy
 });
 
 for (const [grid, margin] of [['15', 22.5], ['20', 26.5], ['24', 9]]) {
-  test(`PDF : ${grid} badges de 44 mm par feuille, dans les marges, réglette de 100 mm`, async ({app}) => {
+  test(`PDF : ${grid} badges de 32 mm par feuille, dans les marges, réglette de 100 mm`, async ({app}) => {
     await sheet(app, image('vert.png', 400, 400, GREEN));
     await app.locator('#list input[type=number]').fill('26');
     await app.locator('#grid').selectOption(grid);
