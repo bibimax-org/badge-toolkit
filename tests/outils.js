@@ -27,7 +27,7 @@ function image(name, w, h, color) {
   return {name, mimeType: 'image/png', buffer};
 }
 
-/* Taille, résolution et pixels du PNG exporté ; points = distances au centre en mm, vers la droite */
+/* Taille, résolution et pixels du PNG exporté ; points = [x, y] en mm depuis le centre, ou x seul */
 async function readPng(page, path, points) {
   const buf = fs.readFileSync(path);
   const at = buf.indexOf('pHYs');
@@ -40,7 +40,7 @@ async function readPng(page, path, points) {
     const ctx = c.getContext('2d');
     ctx.drawImage(img, 0, 0);
     const px = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
-    return {corner: px(0, 0), at: points.map(mm => px(Math.floor((mm / 44 + .5) * c.width), c.height >> 1))};
+    return {corner: px(0, 0), at: points.map(p => [p].flat()).map(([x, y = 0]) => px(Math.floor((x / 44 + .5) * c.width), Math.floor((y / 44 + .5) * c.height)))};
   }, [buf.toString('base64'), points]);
   return {
     width: buf.readUInt32BE(16), height: buf.readUInt32BE(20),

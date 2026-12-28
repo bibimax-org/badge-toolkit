@@ -1,4 +1,4 @@
-# Lu par ArgoCD (Application `badges` de bibimax-k3s-cluster). Le nom est celui monté par nginx.
+# Lu par ArgoCD. Le nom est celui monté par nginx.
 # Base64 : jsPDF minifié contient des caractères de contrôle refusés en YAML.
 apiVersion: v1
 kind: ConfigMap

@@ -16,8 +16,14 @@ h1 svg{width:34px;height:34px;flex:none}
 h2,legend{font-size:15px;font-weight:700;margin:0 0 8px;padding:0}
 summary{font-weight:700;cursor:pointer}
 .tone{display:grid;grid-template-columns:86px 1fr 38px;gap:8px;align-items:center;margin-top:8px}
-.tone output{text-align:right;font-variant-numeric:tabular-nums}
+.tone output{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #toneReset{margin-top:8px}
+.turn{margin:8px 0}
+.line{margin-top:12px}
+#texts .tone{grid-template-columns:86px 1fr 56px}
+.line:has(input:placeholder-shown) .tone{display:none}
+#texts .row{margin-top:12px}
+#textHint{margin-top:8px}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 nav{display:flex;gap:6px}
 button,.file{font:inherit;color:var(--ink);background:#fff;border:1px solid #9aa6b0;border-radius:6px;padding:7px 12px;cursor:pointer}
@@ -163,12 +169,17 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <label class="file">Ouvrir une image…<input type="file" id="open" accept="image/*"></label>
     </div>
     <div>
-      <h2>Position et zoom</h2>
+      <h2>Position, zoom et rotation</h2>
       <input type="range" id="zoom" min="-4" max="4" step="0.01" value="0" aria-label="Zoom">
       <div class="row">
         <button id="center">Centrer</button>
         <button id="fill32">Remplir 32 mm</button>
         <button id="fill44">Remplir 44 mm</button>
+      </div>
+      <label class="tone">Rotation <input type="range" id="rot" min="-180" max="180" step="1" value="0"><output></output></label>
+      <div class="row turn">
+        <button id="turn">Tourner de 90°</button>
+        <button id="straight">Remettre droit</button>
       </div>
       <p class="hint">Souris ou flèches pour déplacer (Maj : plus vite), molette pour zoomer.</p>
       <p class="warn" id="ppi" role="status"></p>
@@ -194,6 +205,42 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <label class="check"><input type="radio" name="ring" value="color"> <span>Couleur de fond unie</span></label>
       <label class="check"><input type="radio" name="ring" value="stretch"> <span>Bords de l'image étirés vers l'extérieur</span></label>
     </fieldset>
+    <details id="texts">
+      <summary>Texte<span id="texted"></span></summary>
+      <div class="line">
+        <label for="textTop">En arc, en haut</label>
+        <input type="text" id="textTop" maxlength="60" placeholder=" ">
+        <label class="tone">Taille <input type="range" id="sizeTop" min="1.5" max="14" step="0.1"><output></output></label>
+      </div>
+      <div class="line">
+        <label for="textMid">Droit, au milieu</label>
+        <input type="text" id="textMid" maxlength="60" placeholder=" ">
+        <label class="tone">Taille <input type="range" id="sizeMid" min="1.5" max="14" step="0.1"><output></output></label>
+        <label class="tone">Hauteur <input type="range" id="upMid" min="-13" max="13" step="0.1"><output></output></label>
+      </div>
+      <div class="line">
+        <label for="textBot">En arc, en bas</label>
+        <input type="text" id="textBot" maxlength="60" placeholder=" ">
+        <label class="tone">Taille <input type="range" id="sizeBot" min="1.5" max="14" step="0.1"><output></output></label>
+      </div>
+      <div class="row">
+        <label class="opt">Police
+          <select id="font">
+            <option value="sans">Simple</option>
+            <option value="serif">Classique</option>
+            <option value="script">Manuscrite</option>
+            <option value="mono">Machine à écrire</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="bold"> <span>Gras</span></label>
+      </div>
+      <div class="row">
+        <label class="opt">Couleur <input type="color" id="textColor"></label>
+        <label class="opt">Contour <input type="color" id="outlineColor"></label>
+      </div>
+      <label class="tone">Épaisseur du contour <input type="range" id="outline" min="0" max="1" step="0.05"><output></output></label>
+      <p class="hint" id="textHint" role="status"></p>
+    </details>
     <div>
       <h2><label for="name">Nom du badge</label></h2>
       <input type="text" id="name" maxlength="80">
@@ -249,7 +296,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <h3>En bref</h3>
     <ol>
       <li>Dans « Créer un badge », ouvre une image, dépose-la dans la page ou colle-la avec <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
-      <li>Déplace-la et zoome jusqu'à ce que le sujet tienne dans le petit cercle.</li>
+      <li>Déplace-la, zoome et tourne-la si besoin, jusqu'à ce que le sujet tienne dans le petit cercle.</li>
       <li>Clique sur « Enregistrer le PNG et l'ajouter à la planche ». Recommence pour chaque badge.</li>
       <li>Dans « Planche PDF », choisis le nombre d'exemplaires, puis « Créer le PDF ».</li>
       <li>Imprime le PDF à 100 %, découpe les badges et monte-les avec ta presse.</li>
@@ -276,6 +323,14 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <li><strong>L'image</strong> : elle continue jusqu'au bord. La couleur de fond remplit ce qui manque.</li>
       <li><strong>Couleur de fond unie</strong> : une couronne d'une seule couleur, à prendre dans l'image avec la pipette.</li>
       <li><strong>Bords étirés</strong> : les couleurs du bord de l'image sont prolongées vers l'extérieur. Pratique quand l'image est trop petite.</li>
+    </ul>
+
+    <h3>Ajouter du texte</h3>
+    <ul>
+      <li>Ouvre « Texte », à droite, et écris en arc le long du bord, en haut ou en bas, ou droit au milieu. Les trois se combinent.</li>
+      <li>Le texte reste toujours dans la face visible : s'il est trop long, il est réduit pour tenir.</li>
+      <li>Le contour garde le texte lisible sur une photo. Mets son épaisseur à zéro pour l'enlever.</li>
+      <li>Pour un badge sans image, écris un texte et choisis une couleur de fond.</li>
     </ul>
 
     <h3>Retoucher l'image</h3>
@@ -340,8 +395,13 @@ const view = $('view');
 /* s = mm par pixel de l'image ; x, y = centre de l'image par rapport au centre du badge */
 /* ring = contenu de la couronne : 'image', 'color' (unie) ou 'stretch' (bords étirés) */
 const NEUTRAL = {light: 0, contrast: 0, satur: 0};   // retouches de l'image, en %
+/* rot = rotation de l'image, en degrés, sens horaire. Texte : tailles, hauteur et contour en mm. */
+const PLAIN = {
+  rot: 0, textTop: '', textMid: '', textBot: '', sizeTop: 4, sizeMid: 5, sizeBot: 4, upMid: 0,
+  font: 'sans', bold: true, textColor: '#ffffff', outline: .3, outlineColor: '#000000',
+};
 /* edit = copie retouchée de l'image, {key, canvas, blob}, ou null si elle est intacte */
-const st = {...NEUTRAL, edit: null, img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
+const st = {...NEUTRAL, ...PLAIN, edit: null, img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
 let items = [], nextId = 1, picking = false, viewing = 'cut';
 /* editing = badge de la planche en cours de modification ; draft = travail mis de côté pendant ce temps */
 let editing = null, draft = null;
@@ -390,7 +450,78 @@ function tonedImage() {
   return tonedCache.canvas;
 }
 function drawImg(ctx) {
-  if (st.img) ctx.drawImage(tonedImage(), st.x - st.w * st.s / 2, st.y - st.h * st.s / 2, st.w * st.s, st.h * st.s);
+  if (!st.img) return;
+  ctx.save();
+  ctx.translate(st.x, st.y);
+  ctx.rotate(st.rot * Math.PI / 180);
+  ctx.drawImage(tonedImage(), -st.w * st.s / 2, -st.h * st.s / 2, st.w * st.s, st.h * st.s);
+  ctx.restore();
+}
+/* Vecteur (mm) du repère du badge vers celui de l'image, dont les axes suivent la rotation */
+function unrotate(x, y) {
+  const a = st.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [c * x + s * y, c * y - s * x];
+}
+/* Point du badge (mm) → position dans l'image, de 0 à 1 en largeur et en hauteur */
+function inImage([x, y]) {
+  const [u, v] = unrotate(x - st.x, y - st.y);
+  return [u / st.s / st.w + .5, v / st.s / st.h + .5];
+}
+
+/* ---------- Texte ----------
+   Il reste à 1,2 mm au moins du bord de la face visible ; trop long, il est réduit pour tenir. */
+const FONTS = {
+  sans: 'Arial, "Liberation Sans", Helvetica, sans-serif',
+  serif: 'Georgia, "Noto Serif", "Liberation Serif", serif',
+  script: '"Segoe Script", "Comic Sans MS", Z003, "URW Chancery L", cursive',
+  mono: '"Courier New", "Liberation Mono", monospace',
+};
+const TEXT_R = FACE / 2 - 1.2, EM = 100;   // mesures en em 100 px, réduites ensuite : plus précises qu'en mm
+const LINES = ['Top', 'Mid', 'Bot'];
+const texts = () => LINES.filter(k => st['text' + k].trim());
+const letters = s => globalThis.Intl?.Segmenter ? [...new Intl.Segmenter('fr').segment(s)].map(g => g.segment) : [...s];
+const measure = newCanvas(1).getContext('2d');
+function setFont(ctx) {
+  ctx.font = `${st.bold ? 'bold ' : ''}${EM}px ${FONTS[st.font]}`;
+  ctx.lineJoin = 'round';
+}
+/* Place une ligne : taille réelle (mm par em) et lettres {ch, x, y, a}, avec a l'angle en radians */
+function textLayout(k) {
+  const text = st['text' + k].trim(), chars = letters(text), wanted = st['size' + k], R = TEXT_R - st.outline;
+  setFont(measure);
+  const m = measure.measureText(text), up = Math.max(.72, m.actualBoundingBoxAscent / EM), down = Math.max(0, m.actualBoundingBoxDescent / EM);
+  const width = m.width / EM, ends = [0];
+  for (let i = 1, s = ''; i <= chars.length; i++) ends.push(measure.measureText(s += chars[i - 1]).width / EM);
+  let size = wanted;
+  if (k === 'Mid') {
+    const base = z => .36 * z - st.upMid;   // les majuscules sont centrées sur la hauteur choisie
+    const fits = z => [base(z) - up * z, base(z) + down * z].every(y => Math.hypot(width * z / 2, y) <= R);
+    while (!fits(size) && size > .1) size *= .98;
+    return {size, chars: [{ch: text, x: -width * size / 2, y: base(size), a: 0}]};
+  }
+  const top = k === 'Top', max = (st.textTop.trim() && st.textBot.trim() ? 165 : 300) * Math.PI / 180;
+  const radius = z => R - (top ? up : down) * z, pitch = z => radius(z) - (top ? 0 : .35 * z);   // écart pris à mi-lettre en bas
+  while ((pitch(size) < 1.5 * size || width * size / pitch(size) > max) && size > .1) size *= .98;
+  return {size, chars: chars.map((ch, i) => {
+    const w = (ends[i + 1] - ends[i]) * size, a = ((ends[i] + ends[i + 1]) / 2 - width / 2) * size / pitch(size);
+    return {ch, x: -w / 2, y: top ? -radius(size) : radius(size), a: top ? a : -a};
+  })};
+}
+function drawTexts(ctx) {
+  const lines = texts().map(textLayout);
+  for (const how of ['stroke', 'fill']) for (const {size, chars} of lines) for (const {ch, x, y, a} of chars) {
+    if (how === 'stroke' && !st.outline) continue;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.translate(x, y);
+    ctx.scale(size / EM, size / EM);
+    setFont(ctx);
+    ctx.lineWidth = 2 * st.outline * EM / size;
+    ctx.strokeStyle = st.outlineColor;
+    ctx.fillStyle = st.textColor;
+    ctx[how + 'Text'](ch, 0, 0);
+    ctx.restore();
+  }
 }
 /* Le badge seul, origine au centre, unité mm : sert à l'aperçu et à l'export. */
 function drawBadge(ctx) {
@@ -405,6 +536,7 @@ function drawBadge(ctx) {
   }
   if (st.ring !== 'image') { disc(ctx, FACE); ctx.clip(); }
   drawImg(ctx);
+  drawTexts(ctx);
   ctx.restore();
 }
 
@@ -424,11 +556,13 @@ function stretchedRing(px) {
 
   /* Départ de chaque rayon : le bord de l'image s'il est avant le cercle de 32 mm */
   const w = st.w * st.s / 2, h = st.h * st.s / 2;
-  const inside = Math.abs(st.x) < w && Math.abs(st.y) < h;
+  const [ox, oy] = unrotate(-st.x, -st.y);   // centre du badge, vu de l'image
+  const inside = Math.abs(ox) < w && Math.abs(oy) < h;
   const start = new Float32Array(ANGLES), levels = [new Float32Array(ANGLES * 3)];
   for (let a = 0; a < ANGLES; a++) {
     const c = Math.cos(a / ANGLES * 2 * Math.PI), s = Math.sin(a / ANGLES * 2 * Math.PI);
-    const edge = Math.min((Math.sign(c) * w + st.x) / c || Infinity, (Math.sign(s) * h + st.y) / s || Infinity);
+    const [dx, dy] = unrotate(c, s);
+    const edge = Math.min((Math.sign(dx) * w - ox) / dx || Infinity, (Math.sign(dy) * h - oy) / dy || Infinity);
     start[a] = inside ? Math.min(R, edge) : R;
     for (let k = 0; k < 5; k++) {   // moyenne sur 0,5 mm, un peu en retrait du bord
       const d = Math.max(0, start[a] - .1 - k * .1);
@@ -520,10 +654,20 @@ function paint() {
 }
 let queued = false;
 function refresh() {
-  const has = !!st.img;
-  $('empty').hidden = has;
-  for (const id of ['zoom', 'center', 'fill32', 'fill44', 'pick', 'export']) $(id).disabled = !has;
-  $('exportNew').disabled = !has;
+  const has = !!st.img, written = texts();
+  $('empty').hidden = has || written.length > 0;
+  for (const id of ['zoom', 'center', 'fill32', 'fill44', 'pick', 'rot', 'turn']) $(id).disabled = !has;
+  $('straight').disabled = !has || !st.rot;
+  $('export').disabled = $('exportNew').disabled = !has && !written.length;   // un texte sur fond uni suffit
+  for (const k in PLAIN) {
+    const prop = k === 'bold' ? 'checked' : 'value';
+    if ($(k)[prop] !== String(st[k])) $(k)[prop] = st[k];   // sinon le curseur de saisie sauterait
+  }
+  $('rot').nextElementSibling.value = Math.round(st.rot) + '°';
+  for (const k of ['sizeTop', 'sizeMid', 'sizeBot', 'upMid', 'outline']) $(k).nextElementSibling.value = String(st[k]).replace('.', ',') + ' mm';
+  $('texted').textContent = written.length ? ' (actif)' : '';
+  const hint = written.some(k => textLayout(k).size < st['size' + k]) ? 'Texte réduit pour tenir dans la face visible.' : '';
+  if ($('textHint').textContent !== hint) $('textHint').textContent = hint;
   for (const id in NEUTRAL) {
     $(id).disabled = !has;
     $(id).value = st[id];
@@ -546,6 +690,13 @@ function refresh() {
 /* ---------- Éditeur ---------- */
 const fillScale = d => d / Math.min(st.w, st.h);
 function fill(d) { st.s = fillScale(d); st.x = st.y = 0; refresh(); }
+/* Tourne autour du centre du badge : ce qui est au milieu y reste */
+function rotateTo(deg) {
+  deg -= 360 * Math.round(deg / 360);
+  const [x, y] = [st.x, st.y], a = (deg - st.rot) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  Object.assign(st, {rot: deg, x: c * x - s * y, y: s * x + c * y});
+  refresh();
+}
 /* Zoome en gardant fixe le point (px, py) du badge */
 function zoomTo(s, px = 0, py = 0) {
   const base = fillScale(CUT);
@@ -579,7 +730,7 @@ async function loadImage(file, key = newKey()) {
 async function openImage(file) {
   try {
     const img = await loadImage(file);
-    Object.assign(st, NEUTRAL, {img, edit: null, w: img.naturalWidth, h: img.naturalHeight});
+    Object.assign(st, NEUTRAL, {rot: 0, img, edit: null, w: img.naturalWidth, h: img.naturalHeight});
     forgetHistory();
     if (!editing) $('name').value = 'badge ' + file.name.replace(/\.[^.]+$/, '');
     setPicking(false);
@@ -595,8 +746,7 @@ function setPicking(target) {
   view.classList.toggle('pick', !!target);
 }
 function pickColor(e) {
-  const [x, y] = pointMm(e);
-  const ix = Math.floor((x - st.x) / st.s + st.w / 2), iy = Math.floor((y - st.y) / st.s + st.h / 2);
+  const [u, v] = inImage(pointMm(e)), ix = Math.floor(u * st.w), iy = Math.floor(v * st.h);
   if (ix < 0 || iy < 0 || ix >= st.w || iy >= st.h) return toast("Clique sur l'image pour prélever sa couleur.");
   const ctx = newCanvas(1).getContext('2d');
   // Fond : la couleur vue. Pinceau : la couleur avant luminosité et contraste, qui s'appliqueront aussi à la peinture.
@@ -641,9 +791,9 @@ function ownEdit() {
   st.edit = owned = {key: newKey(), canvas: canvasOf(w, h, pixels()), blob: null};
 }
 /* Point du badge (mm) → pixel de la copie retouchée */
-function toEdit([x, y]) {
-  const c = st.edit.canvas;
-  return [((x - st.x) / st.s / st.w + .5) * c.width, ((y - st.y) / st.s / st.h + .5) * c.height];
+function toEdit(p) {
+  const c = st.edit.canvas, [u, v] = inImage(p);
+  return [u * c.width, v * c.height];
 }
 /* À appeler après toute modification du rectangle R de la copie */
 function touched(R) {
@@ -860,6 +1010,13 @@ $('fill32').onclick = () => fill(FACE);
 $('fill44').onclick = () => fill(CUT);
 for (const id in NEUTRAL) $(id).oninput = e => { st[id] = +e.target.value; refresh(); };
 $('toneReset').onclick = () => { Object.assign(st, NEUTRAL); refresh(); };
+$('rot').oninput = e => rotateTo(+e.target.value);
+$('turn').onclick = () => rotateTo(st.rot + 90);
+$('straight').onclick = () => rotateTo(0);
+for (const k in PLAIN) if (k !== 'rot') $(k).oninput = e => {
+  st[k] = k === 'bold' ? e.target.checked : typeof PLAIN[k] === 'number' ? +e.target.value : e.target.value;
+  refresh();
+};
 function setView(name) {
   viewing = name;
   $('viewCut').setAttribute('aria-pressed', name === 'cut');
@@ -944,8 +1101,9 @@ async function save(target) {
     const c = newCanvas(PNG_PX), source = {...st};
     owned = null;   // le badge garde cette version de l'image retouchée
     drawBadge(mmContext(c, CUT));
-    const clean = $('name').value.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
-    const name = uniqueName(clean || 'badge', target);
+    const clean = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+    const words = texts().map(k => st['text' + k]).join(' ');
+    const name = uniqueName(clean($('name').value) || clean('badge ' + words.slice(0, 60)), target);
     const blob = await withDpi(await toBlob(c, 'image/png'), 1200);
     if (target) {
       const old = target.url;
@@ -987,7 +1145,7 @@ async function addFiles(files) {
       if (Math.abs(w / h - 1) > .01)
         problems.push(`« ${f.name} » n'est pas carré : passe-le d'abord par « Créer un badge ».`);
       else await addItem(uniqueName(f.name.replace(/\.[^.]+$/, '')), img,
-        {...NEUTRAL, img, edit: null, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
+        {...NEUTRAL, ...PLAIN, img, edit: null, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
     } catch (e) { problems.push(e.message); }
   }
   if (problems.length) toast(problems.join(' '));
@@ -1198,9 +1356,12 @@ async function bringBack(state, files) {
     return {key, blob: img.blob, canvas: canvasOf(img.naturalWidth, img.naturalHeight, img)};
   };
   const source = async s => {
-    s = {...NEUTRAL, edit: null, ...s};   // valeurs par défaut : travaux d'avant les retouches
+    s = {...NEUTRAL, ...PLAIN, edit: null, ...s};   // valeurs par défaut : travaux d'avant ces réglages
     check(['x', 'y', 's', 'w', 'h', ...Object.keys(NEUTRAL)].every(k => Number.isFinite(s[k])) && s.s > 0);
     check(/^#[0-9a-f]{6}$/i.test(s.color) && ['image', 'color', 'stretch'].includes(s.ring));
+    check(Object.keys(PLAIN).every(k => typeof s[k] === typeof PLAIN[k] && (typeof s[k] !== 'number' || Number.isFinite(s[k]))));
+    check(s.font in FONTS && [s.textColor, s.outlineColor].every(c => /^#[0-9a-f]{6}$/i.test(c)));
+    check(LINES.every(k => s['size' + k] > 0 && s['size' + k] < 50 && s['text' + k].length < 200) && s.outline >= 0 && s.outline < 5 && Math.abs(s.upMid) < 16);
     if (s.img && !images.has(s.img)) {
       check(files.get(s.img) instanceof Blob);
       images.set(s.img, loadImage(files.get(s.img), s.img));
@@ -1298,7 +1459,7 @@ async function restore() {
 
 /* ---------- Fichier de sauvegarde (.badges) ----------
    JSON : {format, version, state: snapshot(), files: {clé: {type, data en base64}}} */
-const FORMAT = 'badge-toolkit', VERSION = 2;   // 2 : images retouchées au pinceau
+const FORMAT = 'badge-toolkit', VERSION = 3;   // 2 : images retouchées au pinceau ; 3 : rotation ou texte
 const toBase64 = blob => new Promise((ok, ko) => {
   const reader = new FileReader();
   reader.onload = () => ok(reader.result.slice(reader.result.indexOf(',') + 1));
@@ -1308,7 +1469,8 @@ const toBase64 = blob => new Promise((ok, ko) => {
 $('saveFile').onclick = async () => {
   try {
     await encodeEdits();
-    const state = snapshot(), files = {}, version = sources().some(s => s.edit) ? 2 : 1;
+    const state = snapshot(), files = {}, all = sources();
+    const version = all.some(s => s.rot || LINES.some(k => s['text' + k])) ? 3 : all.some(s => s.edit) ? 2 : 1;
     for (const [key, f] of usedFiles())
       files[key] = f instanceof Blob ? {type: f.type, data: await toBase64(f)} : {data: await toBase64(new Blob([f]))};
     const day = new Date(), two = n => String(n).padStart(2, '0');
