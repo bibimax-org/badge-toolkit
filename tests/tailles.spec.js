@@ -130,7 +130,7 @@ test('PNG existant : sa taille est reconnue', async ({app}) => {
 });
 
 test('texte : reste dans la face visible à toutes les tailles', async ({app}) => {
-  await app.locator('#texts summary').click();
+  await app.locator('#texts > summary').click();
   await app.locator('#textTop').fill('ÉQUIPE BADGES');
   await app.locator('#textColor').fill('#ff0080');
   await app.locator('#outline').fill('0');

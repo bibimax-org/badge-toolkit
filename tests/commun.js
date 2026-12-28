@@ -26,6 +26,11 @@ async function open(app, file) {
   await expect(app.locator('#name')).toHaveValue('badge ' + file.name.replace(/\.[^.]+$/, ''));
 }
 const ring = (app, value) => app.locator(`[name=ring][value=${value}]`).check();
+/* Choisit une police dans la liste avec aperçu ; la section « Texte » doit être dépliée */
+async function font(app, value) {
+  if (!await app.locator('.fonts').isVisible()) await app.locator('#fonts summary').click();
+  await app.locator(`.fonts label:has([value=${value}])`).click();
+}
 async function save(app, button) {
   const wait = app.waitForEvent('download');
   await app.locator(button).click();
@@ -38,4 +43,4 @@ async function sheet(app, ...files) {
 }
 const near = (got, want, tol = 3) => got.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThanOrEqual(tol));
 
-module.exports = {test, expect, URL_APP, ready, saved, open, ring, save, sheet, near, GREEN, PINK};
+module.exports = {test, expect, URL_APP, ready, saved, open, ring, font, save, sheet, near, GREEN, PINK};
