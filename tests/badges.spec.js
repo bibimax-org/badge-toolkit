@@ -233,6 +233,96 @@ test('modification : annuler, enregistrer comme nouveau, PNG importé, confirmat
   await expect(app.locator('#export')).toBeDisabled();
 });
 
+test('retouches : sur l\'image et ses bords étirés, pas sur la couleur de fond', async ({app}) => {
+  const GREY = [100, 100, 100];
+  await open(app, image('gris.png', 600, 600, GREY));
+  await app.locator('#fill32').click();
+  await app.locator('#color').fill('#ff0080');
+  await app.locator('#tones summary').click();
+  await app.locator('#light').fill('50');
+  let png = await readPng(app, (await save(app, '#export')).path, [0, 18]);
+  near(png.at[0], [150, 150, 150, 255]); near(png.at[1], [...PINK, 255]);
+
+  await ring(app, 'stretch');
+  png = await readPng(app, (await save(app, '#export')).path, [18]);
+  near(png.at[0], [150, 150, 150, 255]);
+
+  await app.locator('#pick').click();
+  await app.locator('#view').click();
+  await expect(app.locator('#color')).toHaveValue('#969696');   // la pipette prend la couleur vue
+
+  await app.locator('#toneReset').click();
+  await expect(app.locator('#light')).toHaveValue('0');
+  await app.locator('#contrast').fill('50');   // (100 - 127,5) × 1,5 + 127,5
+  png = await readPng(app, (await save(app, '#export')).path, [0]);
+  near(png.at[0], [86, 86, 86, 255]);
+
+  await open(app, image('vert.png', 600, 600, GREEN));   // nouvelle image : retouches remises à zéro
+  await expect(app.locator('#contrast')).toHaveValue('0');
+  await app.locator('#satur').fill('-100');
+  png = await readPng(app, (await save(app, '#export')).path, [0]);
+  expect(Math.max(...png.at[0].slice(0, 3)) - Math.min(...png.at[0].slice(0, 3))).toBeLessThanOrEqual(3);
+
+  await saved(app);
+  await app.reload();
+  await ready(app);
+  await expect(app.locator('#satur')).toHaveValue('-100');
+  await expect(app.locator('#toned')).toHaveText('(actives)');
+});
+
+test('travail enregistré avant l\'ajout des retouches : relu comme neutre', async ({app}) => {
+  await sheet(app, image('un.png', 100, 100, GREEN), image('deux.png', 100, 100, PINK));
+  await expect(app.locator('#list li')).toHaveCount(2);
+  await saved(app);
+  await app.evaluate(() => new Promise(ok => {
+    indexedDB.open('badges').onsuccess = e => {
+      const tx = e.target.result.transaction('state', 'readwrite'), s = tx.objectStore('state');
+      s.get('work').onsuccess = g => {
+        const w = g.target.result;
+        for (const {source} of [...w.items, w.editor]) for (const k of ['light', 'contrast', 'satur']) delete source[k];
+        s.put(w, 'work');
+      };
+      tx.oncomplete = ok;
+    };
+  }));
+  await app.reload();
+  await ready(app);
+  await app.locator('#tabSheet').click();
+  await app.getByRole('button', {name: 'Modifier : un'}).click();
+  await expect(app.locator('#light')).toHaveValue('0');
+  await app.locator('#tabSheet').click();
+  await app.getByRole('button', {name: 'Modifier : deux'}).click();   // aucune confirmation : rien n'a changé
+  await expect(app.locator('#name')).toHaveValue('deux');
+});
+
+test('aperçu du badge fini : 32 mm seulement, sans effet sur le PNG', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#fill32').click();
+  await app.locator('#color').fill('#ff0080');
+  await ring(app, 'color');
+  await app.locator('#viewFinished').click();
+  await expect(app.locator('#viewFinished')).toHaveAttribute('aria-pressed', 'true');
+  // La couronne rose n'est plus visible nulle part
+  await expect.poll(() => app.locator('#view').evaluate(c => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let pink = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 150 && d[i + 1] < 80) pink++;
+    return pink;
+  })).toBe(0);
+  // Le déplacement reste à l'échelle : 4 mm vers la droite
+  const box = await app.locator('#view').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await app.mouse.move(x, y);
+  await app.mouse.down();
+  await app.mouse.move(x + 4 * box.width / 38, y, {steps: 3});
+  await app.mouse.up();
+  await ring(app, 'image');
+  const png = await readPng(app, (await save(app, '#export')).path, [-12.4, -11.6, 0, 19.6, 20.4]);
+  near(png.at[0], [...PINK, 255]); near(png.at[1], [...GREEN, 255]); near(png.at[2], [...GREEN, 255]);
+  near(png.at[3], [...GREEN, 255]); near(png.at[4], [...PINK, 255]);
+  await app.locator('#viewCut').click();
+  await expect(app.locator('#viewCut')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('travail retrouvé après rechargement : planche, options, éditeur', async ({app}) => {
   await open(app, image('vert.png', 600, 600, GREEN));
   await app.locator('#fill32').click();

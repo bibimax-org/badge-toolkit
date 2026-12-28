@@ -11,6 +11,7 @@ Tout tient dans `badges.html` : ni installation ni serveur, les images restent d
 1. Ouvrir, déposer ou coller une image, la placer et la zoomer.
 2. Choisir la couleur de fond et le contenu de la couronne de 32 à 44 mm : l'image, la couleur unie, ou les bords
    de l'image étirés vers l'extérieur.
+   Au besoin, retoucher l'image (luminosité, contraste, saturation) et vérifier la face visible avec « Badge fini ».
 3. Enregistrer le PNG (2079 px, 44 mm à 1200 ppp) : il s'ajoute à la planche.
 4. Choisir les badges, le nombre d'exemplaires et la disposition (15, 20 ou 24 par feuille), puis créer le PDF.
    Cliquer sur un badge de la planche le rouvre dans l'éditeur pour le modifier.
