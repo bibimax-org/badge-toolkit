@@ -48,7 +48,7 @@ de la PR vers `main` ; pour les lancer sans PR : `gh workflow run Tests --ref de
 3. Ouvrir la PR : `gh pr create --base main --head dev`. Les tests tournent, puis à chaque nouveau push.
 4. Tests au vert : `gh pr merge --merge`. Pas de squash ni de suppression de `dev`, sinon les deux branches divergent.
 
-La fusion n'est pas bloquée si les tests échouent : vérifier avant de fusionner.
+GitHub protège `main` : il faut passer par une PR, et la fusion est bloquée tant que les tests ne sont pas au vert.
 
 À la fusion, `.github/workflows/pages.yml` publie la page sur GitHub Pages. Pour le site interne, un webhook prévient ArgoCD, qui lit `main` (chart Helm : `Chart.yaml`, `templates/`) et met à jour
 le site en quelques minutes, sans redémarrage. Pour revenir en arrière : `git revert -m 1`
