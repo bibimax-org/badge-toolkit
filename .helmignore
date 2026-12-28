@@ -5,3 +5,9 @@ README.md
 *.jpg
 *.jpeg
 *.pdf
+node_modules/
+test-results/
+tests/
+.github/
+package*.json
+playwright.config.js

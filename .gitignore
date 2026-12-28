@@ -3,3 +3,5 @@
 *.jpg
 *.jpeg
 *.pdf
+node_modules/
+test-results/

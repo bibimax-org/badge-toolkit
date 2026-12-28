@@ -1,0 +1,13 @@
+{
+  "name": "badge-toolkit",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

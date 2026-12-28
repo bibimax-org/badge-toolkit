@@ -1,0 +1,167 @@
+const {test: base, expect} = require('@playwright/test');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {image, readPng, readPdf} = require('./outils');
+
+const GREEN = [0, 160, 0], PINK = [255, 0, 128];
+
+/* Ouvre la page comme un double-clic ; toute erreur JavaScript fait échouer le test. */
+const test = base.extend({
+  app: async ({page}, use) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(pathToFileURL(path.join(__dirname, '..', 'badges.html')).href);
+    await use(page);
+    expect(errors).toEqual([]);
+  },
+});
+
+async function open(app, file) {
+  await app.locator('#open').setInputFiles(file);
+  await expect(app.locator('#name')).toHaveValue('badge ' + file.name.replace(/\.[^.]+$/, ''));
+}
+async function save(app, button) {
+  const wait = app.waitForEvent('download');
+  await app.locator(button).click();
+  const d = await wait;
+  return {name: d.suggestedFilename(), path: await d.path()};
+}
+async function sheet(app, ...files) {
+  await app.locator('#tabSheet').click();
+  await app.locator('#add').setInputFiles(files);
+}
+const near = (got, want, tol = 3) => got.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThanOrEqual(tol));
+
+test('au départ, rien à exporter', async ({app}) => {
+  await expect(app.locator('#export')).toBeDisabled();
+  await app.locator('#tabSheet').click();
+  await expect(app.locator('#pdf')).toBeDisabled();
+  await expect(app.locator('#grid')).toHaveValue('20');
+});
+
+test('PNG : 44 mm à 1200 ppp, transparent autour, sans les repères', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  const file = await save(app, '#export');
+  expect(file.name).toBe('badge vert.png');
+  const png = await readPng(app, file.path, [0, 15.9, 16, 16.1, 21.8]);
+  expect([png.width, png.height, png.dpi]).toEqual([2079, 2079, 1200]);
+  expect(png.corner[3]).toBe(0);
+  for (const p of png.at) near(p, [...GREEN, 255]);
+});
+
+test('couleur de fond autour d\'une image réduite à 32 mm', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#fill32').click();
+  await app.locator('#color').fill('#ff0080');
+  const png = await readPng(app, (await save(app, '#export')).path, [0, 15.8, 16.2, 21.8]);
+  near(png.at[0], [...GREEN, 255]); near(png.at[1], [...GREEN, 255]);
+  near(png.at[2], [...PINK, 255]); near(png.at[3], [...PINK, 255]);
+});
+
+test('couronne unie de 32 à 44 mm par-dessus l\'image', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#color').fill('#ff0080');
+  await app.locator('#crown').check();
+  const png = await readPng(app, (await save(app, '#export')).path, [15.8, 16.2, 21.8]);
+  near(png.at[0], [...GREEN, 255]);
+  near(png.at[1], [...PINK, 255]); near(png.at[2], [...PINK, 255]);
+});
+
+test('déplacement à la souris et au clavier, puis recentrage', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#fill32').click();
+  await app.locator('#color').fill('#ff0080');
+  const box = await app.locator('#view').boundingBox(), mm = box.width / 56;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await app.mouse.move(x, y);
+  await app.mouse.down();
+  await app.mouse.move(x + 3 * mm, y, {steps: 3});
+  await app.mouse.up();
+  await app.keyboard.press('Shift+ArrowRight');   // 3 mm + 2 mm : l'image va de -11 à 21 mm
+  const moved = await readPng(app, (await save(app, '#export')).path, [-11.4, -10.6, 20.6, 21.4]);
+  near(moved.at[0], [...PINK, 255]); near(moved.at[1], [...GREEN, 255]);
+  near(moved.at[2], [...GREEN, 255]); near(moved.at[3], [...PINK, 255]);
+  await app.locator('#center').click();
+  const centered = await readPng(app, (await save(app, '#export')).path, [-15.8, 16.2]);
+  near(centered.at[0], [...GREEN, 255]); near(centered.at[1], [...PINK, 255]);
+});
+
+test('zoom à la molette et alerte de résolution', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await expect(app.locator('#ppi')).toBeEmpty();
+  await app.locator('#view').hover();
+  await app.mouse.wheel(0, -200);
+  await expect.poll(async () => +await app.locator('#zoom').inputValue()).toBeGreaterThan(0);
+  await app.locator('#zoom').fill('2');
+  await expect(app.locator('#ppi')).toContainText('floue');
+});
+
+test('pipette : prend la couleur de l\'image', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#pick').click();
+  await app.locator('#view').click();
+  await expect(app.locator('#color')).toHaveValue('#00a000');
+  await expect(app.locator('#pick')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('un fichier illisible est refusé, l\'image en cours est gardée', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#open').setInputFiles({name: 'faux.png', mimeType: 'image/png', buffer: Buffer.from('x')});
+  await expect(app.locator('#toast')).toContainText('Impossible de lire « faux.png »');
+  await expect(app.locator('#name')).toHaveValue('badge vert');
+  await expect(app.locator('#export')).toBeEnabled();
+});
+
+test('nom : caractères interdits retirés, doublons numérotés', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#name').fill('a/b:c?');
+  expect((await save(app, '#export')).name).toBe('a b c.png');
+  await expect(app.locator('#export')).toBeEnabled();
+  expect((await save(app, '#export')).name).toBe('a b c 2.png');
+  await expect(app.locator('#count')).toHaveText('(2)');
+});
+
+test('liste : choix, exemplaires, ordre, retrait, PNG non carré refusé', async ({app}) => {
+  await sheet(app, image('un.png', 100, 100, GREEN), image('deux.png', 100, 100, PINK), image('large.png', 200, 100, PINK));
+  await expect(app.locator('#toast')).toContainText('« large.png » n\'est pas carré');
+  const rows = app.locator('#list li'), names = app.locator('#list .name');
+  await expect(names).toHaveText(['un', 'deux']);
+  await rows.nth(0).locator('input[type=number]').fill('3');
+  await expect(app.locator('#total')).toHaveText('4 badges sur 1 page A4');
+  await rows.nth(1).getByRole('button', {name: 'Monter'}).click();
+  await expect(names).toHaveText(['deux', 'un']);
+  await rows.nth(1).locator('input[type=checkbox]').uncheck();
+  await expect(app.locator('#total')).toHaveText('1 badge sur 1 page A4');
+  await rows.nth(0).getByRole('button', {name: 'Retirer'}).click();
+  await expect(names).toHaveText(['un']);
+  await expect(app.locator('#pdf')).toBeDisabled();
+});
+
+for (const [grid, margin] of [['15', 22.5], ['20', 26.5], ['24', 9]]) {
+  test(`PDF : ${grid} badges de 44 mm par feuille, dans les marges, réglette de 100 mm`, async ({app}) => {
+    await sheet(app, image('vert.png', 400, 400, GREEN));
+    await app.locator('#list input[type=number]').fill('26');
+    await app.locator('#grid').selectOption(grid);
+    const pdf = readPdf((await save(app, '#pdf')).path), n = +grid;
+    expect(pdf.noScaling).toBe(true);
+    expect(pdf.pages.map(p => p.images.length)).toEqual([n, 26 - n]);
+    for (const {images, lines} of pdf.pages) {
+      for (const [i, a] of images.entries()) {
+        expect(a.w).toBeCloseTo(44, 1); expect(a.h).toBeCloseTo(44, 1);
+        expect(Math.min(a.x, 210 - a.x) - 22).toBeGreaterThan(10.9);
+        expect(Math.min(a.y, 297 - a.y) - 22).toBeGreaterThan(margin - .1);
+        for (const b of images.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(46.9);
+      }
+      const ruler = lines.reduce((a, b) => a.length > b.length ? a : b);
+      expect(ruler.length).toBeCloseTo(100, 1);
+      expect(ruler.x).toBeCloseTo(7, 1);
+    }
+  });
+}
+
+test('PDF : la réglette se désactive', async ({app}) => {
+  await sheet(app, image('vert.png', 400, 400, GREEN));
+  await app.locator('#ruler').uncheck();
+  const pdf = readPdf((await save(app, '#pdf')).path);
+  expect(pdf.pages.map(p => [p.images.length, p.lines.length])).toEqual([[1, 0]]);
+});

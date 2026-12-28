@@ -18,6 +18,17 @@ Tout tient dans `badges.html` : ni installation ni serveur, les images restent d
 
 Le code de l'application est au début de `badges.html`. La bibliothèque jsPDF 4.2.1 (MIT), minifiée, est à la fin.
 
+### Tests
+
+```bash
+npm ci && npx playwright install --only-shell chromium firefox   # une fois
+npm test                                                         # Chrome et Firefox, environ 30 s
+```
+
+Ils ouvrent la vraie page et mesurent les PNG et les PDF produits. GitHub Actions les lance à chaque push sur
+`main` et sur chaque PR. Ils ne bloquent pas la mise en ligne d'un push direct : passer par une PR pour un
+changement risqué.
+
 ## Déploiement
 
 Pousser sur `main` suffit : un webhook prévient ArgoCD, qui lit ce dépôt (chart Helm : `Chart.yaml`, `templates/`) et met à jour
