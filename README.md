@@ -26,13 +26,22 @@ npm test                                                         # Chrome et Fir
 ```
 
 Ils ouvrent la vraie page et mesurent les PNG et les PDF produits. GitHub Actions les lance à chaque push sur
-`main` et sur chaque PR. Ils ne bloquent pas la mise en ligne d'un push direct : passer par une PR pour un
-changement risqué.
+`dev` et `main`, et sur chaque PR.
 
 ## Déploiement
 
-Pousser sur `main` suffit : un webhook prévient ArgoCD, qui lit ce dépôt (chart Helm : `Chart.yaml`, `templates/`) et met à jour
-<https://badge.k3s.bibimax.fr> en quelques minutes, sans redémarrage. Pour revenir en arrière : `git revert`, puis push.
+`main` est ce qui est en ligne ; le travail se fait sur `dev` (branche par défaut).
+
+1. Une fois par clone : `git config core.hooksPath .githooks` (refuse les push directs sur `main`).
+2. Pousser sur `dev` : les tests tournent, rien n'est mis en ligne.
+3. Ouvrir la PR : `gh pr create --base main --head dev`.
+4. Tests au vert : `gh pr merge --merge`. Pas de squash ni de suppression de `dev`, sinon les deux branches divergent.
+
+GitHub (offre gratuite, dépôt privé) ne bloque pas la fusion si les tests échouent : vérifier avant de fusionner.
+
+À la fusion, un webhook prévient ArgoCD, qui lit `main` (chart Helm : `Chart.yaml`, `templates/`) et met à jour
+<https://badge.k3s.bibimax.fr> en quelques minutes, sans redémarrage. Pour revenir en arrière : `git revert -m 1`
+du commit de fusion sur `dev`, puis PR.
 
 Le serveur nginx, l'adresse et le placement sur `k3s2` sont dans `bibimax-org/bibimax-k3s-cluster`
 (`apps/badges`, `infrastructure/badges-app.yaml`).
