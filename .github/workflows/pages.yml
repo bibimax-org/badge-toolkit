@@ -1,7 +1,7 @@
 name: Page publique
 
 # Publie badges.html, et rien d'autre, sur GitHub Pages à chaque fusion dans main.
-# Sans effet tant que le dépôt est privé : l'offre gratuite n'y permet pas GitHub Pages.
+# Sans effet si le dépôt redevient privé : l'offre gratuite n'y permet pas GitHub Pages.
 on:
   push:
     branches: [main]

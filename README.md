@@ -1,9 +1,11 @@
 # badge-toolkit
 
+**[Utiliser l'application en ligne](https://bibimax-org.github.io/badge-toolkit/)**
+
 Création de badges ronds (face visible de 32 mm, découpe à 44 mm) et de planches A4 à imprimer.
 Tout tient dans `badges.html` : ni installation ni serveur, les images restent dans le navigateur.
 
-- Ouvrir `badges.html` dans Chrome, Edge ou Firefox (Linux ou Windows).
+Pour l'utiliser sans connexion, télécharger `badges.html` et l'ouvrir dans Chrome, Edge ou Firefox (Linux ou Windows).
 
 ## Utilisation
 
@@ -46,9 +48,9 @@ de la PR vers `main` ; pour les lancer sans PR : `gh workflow run Tests --ref de
 3. Ouvrir la PR : `gh pr create --base main --head dev`. Les tests tournent, puis à chaque nouveau push.
 4. Tests au vert : `gh pr merge --merge`. Pas de squash ni de suppression de `dev`, sinon les deux branches divergent.
 
-GitHub (offre gratuite, dépôt privé) ne bloque pas la fusion si les tests échouent : vérifier avant de fusionner.
+La fusion n'est pas bloquée si les tests échouent : vérifier avant de fusionner.
 
-À la fusion, un webhook prévient ArgoCD, qui lit `main` (chart Helm : `Chart.yaml`, `templates/`) et met à jour
+À la fusion, `.github/workflows/pages.yml` publie la page sur GitHub Pages. Pour le site interne, un webhook prévient ArgoCD, qui lit `main` (chart Helm : `Chart.yaml`, `templates/`) et met à jour
 le site en quelques minutes, sans redémarrage. Pour revenir en arrière : `git revert -m 1`
 du commit de fusion sur `dev`, puis PR.
 
