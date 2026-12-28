@@ -13,6 +13,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Se
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
 h1{font-size:18px;margin:0}
 h2,legend{font-size:15px;font-weight:700;margin:0 0 8px;padding:0}
+summary{font-weight:700;cursor:pointer}
+.tone{display:grid;grid-template-columns:86px 1fr 38px;gap:8px;align-items:center;margin-top:8px}
+.tone output{text-align:right;font-variant-numeric:tabular-nums}
+#toneReset{margin-top:8px}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 nav{display:flex;gap:6px}
 button,.file{font:inherit;color:var(--ink);background:#fff;border:1px solid #9aa6b0;border-radius:6px;padding:7px 12px;cursor:pointer}
@@ -28,7 +32,9 @@ button[aria-pressed=true],nav button[aria-current=page]{background:#dceef1;borde
 #sheet{grid-template-columns:minmax(0,1fr) 380px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.stage{position:relative;width:100%;max-width:min(660px,calc(100vh - 110px));min-width:260px;margin:0 auto}
+.canvas{position:relative}
+.views{justify-content:center;margin-top:10px}
+.stage{width:100%;max-width:min(660px,calc(100vh - 160px));min-width:260px;margin:0 auto}
 canvas#view{display:block;width:100%;aspect-ratio:1;background:#d5dbe0;border-radius:8px;touch-action:none;cursor:grab}
 canvas#view.drag{cursor:grabbing}
 canvas#view.pick{cursor:crosshair}
@@ -77,8 +83,14 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
 <main inert>
 <section id="edit" class="screen">
   <div class="stage">
-    <canvas id="view" width="1120" height="1120" tabindex="0" role="img" aria-label="Aperçu du badge. Flèches pour déplacer l'image, plus et moins pour zoomer."></canvas>
-    <div class="empty" id="empty"><strong>Dépose une image ici</strong><span>ou colle-la avec Ctrl+V</span></div>
+    <div class="canvas">
+      <canvas id="view" width="1120" height="1120" tabindex="0" role="img" aria-label="Aperçu du badge. Flèches pour déplacer l'image, plus et moins pour zoomer."></canvas>
+      <div class="empty" id="empty"><strong>Dépose une image ici</strong><span>ou colle-la avec Ctrl+V</span></div>
+    </div>
+    <div class="row views" role="group" aria-label="Affichage">
+      <button id="viewCut" aria-pressed="true">Découpe 32 / 44 mm</button>
+      <button id="viewFinished" aria-pressed="false">Badge fini</button>
+    </div>
   </div>
   <div class="panel">
     <div id="editing" class="editing" hidden>
@@ -107,6 +119,13 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       </div>
       <p class="hint">Visible là où l'image ne couvre pas le badge.</p>
     </div>
+    <details id="tones">
+      <summary>Retouches de l'image<span id="toned"></span></summary>
+      <label class="tone">Luminosité <input type="range" id="light" min="-50" max="50" value="0"><output for="light"></output></label>
+      <label class="tone">Contraste <input type="range" id="contrast" min="-50" max="50" value="0"><output for="contrast"></output></label>
+      <label class="tone">Saturation <input type="range" id="satur" min="-100" max="100" value="0"><output for="satur"></output></label>
+      <button id="toneReset">Remettre à zéro</button>
+    </details>
     <fieldset>
       <legend>Couronne, de 32 à 44 mm</legend>
       <label class="check"><input type="radio" name="ring" value="image" checked> <span>L'image, complétée par la couleur de fond</span></label>
@@ -155,7 +174,8 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
 <script>
 'use strict';
 /* Toutes les dimensions sont en millimètres. */
-const FACE = 32, CUT = 44, VIEW = 56;
+const FACE = 32, CUT = 44;
+const VIEWS = {cut: 56, finished: 38};   // largeur montrée par l'aperçu
 const PNG_PX = 2079;               // 44 mm à 1200 ppp
 const PDF_PX = 1040;               // 44 mm à 600 ppp
 const MIN_PPI = 200;
@@ -173,8 +193,9 @@ const view = $('view');
 
 /* s = mm par pixel de l'image ; x, y = centre de l'image par rapport au centre du badge */
 /* ring = contenu de la couronne : 'image', 'color' (unie) ou 'stretch' (bords étirés) */
-const st = {img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
-let items = [], nextId = 1, picking = false;
+const NEUTRAL = {light: 0, contrast: 0, satur: 0};   // retouches de l'image, en %
+const st = {...NEUTRAL, img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
+let items = [], nextId = 1, picking = false, viewing = 'cut';
 /* editing = badge de la planche en cours de modification ; draft = travail mis de côté pendant ce temps */
 let editing = null, draft = null;
 
@@ -194,8 +215,26 @@ function newCanvas(px) {
   return c;
 }
 function disc(ctx, d) { ctx.beginPath(); ctx.arc(0, 0, d / 2, 0, 2 * Math.PI); }
+function toneFilter() {
+  if (Object.keys(NEUTRAL).every(k => !st[k])) return 'none';
+  return `brightness(${100 + st.light}%) contrast(${100 + st.contrast}%) saturate(${100 + st.satur}%)`;
+}
+/* Image retouchée, recalculée seulement quand l'image ou un réglage change */
+let tonedCache = {};
+function tonedImage() {
+  const filter = toneFilter();
+  if (filter === 'none') return st.img;
+  if (tonedCache.img !== st.img || tonedCache.filter !== filter) {
+    const canvas = Object.assign(document.createElement('canvas'), {width: st.w, height: st.h});
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    ctx.filter = filter;
+    ctx.drawImage(st.img, 0, 0, st.w, st.h);
+    tonedCache = {img: st.img, filter, canvas};
+  }
+  return tonedCache.canvas;
+}
 function drawImg(ctx) {
-  if (st.img) ctx.drawImage(st.img, st.x - st.w * st.s / 2, st.y - st.h * st.s / 2, st.w * st.s, st.h * st.s);
+  if (st.img) ctx.drawImage(tonedImage(), st.x - st.w * st.s / 2, st.y - st.h * st.s / 2, st.w * st.s, st.h * st.s);
 }
 /* Le badge seul, origine au centre, unité mm : sert à l'aperçu et à l'export. */
 function drawBadge(ctx) {
@@ -290,8 +329,31 @@ function guide(ctx, d) {
   ctx.setLineDash([1, 1]); ctx.strokeStyle = '#111'; ctx.stroke();
   ctx.setLineDash([]);
 }
+/* Face visible seule, avec un relief simulé (affichage seulement, jamais dans le PNG) */
+function paintFinished(ctx) {
+  const R = FACE / 2;
+  const gradient = (x, y, r0, r1, ...stops) => {
+    const g = ctx.createRadialGradient(x, y, r0, 0, 0, r1);
+    stops.forEach(([at, color]) => g.addColorStop(at, color));
+    return g;
+  };
+  ctx.save();
+  ctx.translate(.4, .9);
+  ctx.fillStyle = gradient(0, 0, R - 1, R + 1.8, [0, 'rgba(0,0,0,.45)'], [1, 'rgba(0,0,0,0)']);
+  disc(ctx, FACE + 4); ctx.fill();   // ombre portée
+  ctx.restore();
+  ctx.save();
+  disc(ctx, FACE); ctx.clip();
+  drawBadge(ctx);
+  ctx.fillStyle = gradient(0, 0, R * .7, R, [0, 'rgba(0,0,0,0)'], [.7, 'rgba(0,0,0,.1)'], [1, 'rgba(0,0,0,.45)']);
+  ctx.fillRect(-R, -R, FACE, FACE);  // bord qui tourne
+  ctx.fillStyle = gradient(-R * .4, -R * .5, 0, R * .95, [0, 'rgba(255,255,255,.38)'], [.35, 'rgba(255,255,255,.1)'], [.7, 'rgba(255,255,255,0)']);
+  ctx.fillRect(-R, -R, FACE, FACE);  // reflet
+  ctx.restore();
+}
 function paint() {
-  const ctx = mmContext(view, VIEW);
+  const ctx = mmContext(view, VIEWS[viewing]);
+  if (viewing === 'finished') return paintFinished(ctx);
   ctx.globalAlpha = .25; drawImg(ctx); ctx.globalAlpha = 1;
   drawBadge(ctx);
   guide(ctx, FACE); guide(ctx, CUT);
@@ -302,6 +364,14 @@ function refresh() {
   $('empty').hidden = has;
   for (const id of ['zoom', 'center', 'fill32', 'fill44', 'pick', 'export']) $(id).disabled = !has;
   $('exportNew').disabled = !has;
+  for (const id in NEUTRAL) {
+    $(id).disabled = !has;
+    $(id).value = st[id];
+    $(id).nextElementSibling.value = (st[id] > 0 ? '+' : '') + st[id];
+  }
+  const toned = toneFilter() !== 'none';
+  $('toneReset').disabled = !toned;
+  $('toned').textContent = toned ? ' (actives)' : '';
   if (has) $('zoom').value = Math.log2(st.s / fillScale(CUT));
   const ppi = has ? Math.round(25.4 / st.s) : Infinity;
   const msg = ppi < MIN_PPI ? `Image agrandie à ${ppi} ppp : elle risque d'être floue à l'impression.` : '';
@@ -325,7 +395,8 @@ function zoomTo(s, px = 0, py = 0) {
 }
 function pointMm(e) {
   const r = view.getBoundingClientRect();
-  return [((e.clientX - r.left) / r.width - .5) * VIEW, ((e.clientY - r.top) / r.height - .5) * VIEW];
+  const mm = VIEWS[viewing];
+  return [((e.clientX - r.left) / r.width - .5) * mm, ((e.clientY - r.top) / r.height - .5) * mm];
 }
 /* L'image garde son fichier (copié en mémoire) et une clé, pour l'enregistrement dans le navigateur */
 async function loadImage(file, key = newKey()) {
@@ -345,7 +416,7 @@ async function loadImage(file, key = newKey()) {
 async function openImage(file) {
   try {
     const img = await loadImage(file);
-    Object.assign(st, {img, w: img.naturalWidth, h: img.naturalHeight});
+    Object.assign(st, NEUTRAL, {img, w: img.naturalWidth, h: img.naturalHeight});
     if (!editing) $('name').value = 'badge ' + file.name.replace(/\.[^.]+$/, '');
     setPicking(false);
     fill(CUT);
@@ -362,7 +433,7 @@ function pickColor(e) {
   const ix = Math.floor((x - st.x) / st.s + st.w / 2), iy = Math.floor((y - st.y) / st.s + st.h / 2);
   if (ix < 0 || iy < 0 || ix >= st.w || iy >= st.h) return toast("Clique sur l'image pour prélever sa couleur.");
   const ctx = newCanvas(1).getContext('2d');
-  ctx.drawImage(st.img, -ix, -iy, st.w, st.h);
+  ctx.drawImage(tonedImage(), -ix, -iy, st.w, st.h);
   const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
   if (a < 128) return toast("L'image est transparente à cet endroit.");
   st.color = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -412,6 +483,16 @@ $('zoom').oninput = e => zoomTo(fillScale(CUT) * 2 ** e.target.value);
 $('center').onclick = () => { st.x = st.y = 0; refresh(); };
 $('fill32').onclick = () => fill(FACE);
 $('fill44').onclick = () => fill(CUT);
+for (const id in NEUTRAL) $(id).oninput = e => { st[id] = +e.target.value; refresh(); };
+$('toneReset').onclick = () => { Object.assign(st, NEUTRAL); refresh(); };
+function setView(name) {
+  viewing = name;
+  $('viewCut').setAttribute('aria-pressed', name === 'cut');
+  $('viewFinished').setAttribute('aria-pressed', name === 'finished');
+  refresh();
+}
+$('viewCut').onclick = () => setView('cut');
+$('viewFinished').onclick = () => setView('finished');
 $('color').oninput = e => { st.color = e.target.value; refresh(); };
 for (const e of document.getElementsByName('ring')) e.onchange = () => { st.ring = e.value; refresh(); };
 $('pick').onclick = () => setPicking(!picking);
@@ -529,7 +610,7 @@ async function addFiles(files) {
       if (Math.abs(w / h - 1) > .01)
         problems.push(`« ${f.name} » n'est pas carré : passe-le d'abord par « Créer un badge ».`);
       else await addItem(uniqueName(f.name.replace(/\.[^.]+$/, '')), img,
-        {img, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
+        {...NEUTRAL, img, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
     } catch (e) { problems.push(e.message); }
   }
   if (problems.length) toast(problems.join(' '));
@@ -764,7 +845,7 @@ async function restore() {
     const files = new Map(keys.map((k, i) => [k, values[i]])), images = new Map();
     const source = async s => {
       if (s.img && !images.has(s.img)) images.set(s.img, loadImage(files.get(s.img), s.img));
-      return {...s, img: s.img && await images.get(s.img)};
+      return {...NEUTRAL, ...s, img: s.img && await images.get(s.img)};   // NEUTRAL : travaux d'avant les retouches
     };
     const list = await Promise.all(state.items.map(async it => {
       const bytes = files.get(it.print);
