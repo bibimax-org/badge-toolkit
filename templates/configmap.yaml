@@ -1,0 +1,9 @@
+# Lu par ArgoCD (Application `badges` de bibimax-k3s-cluster). Le nom est celui monté par nginx.
+# Base64 : jsPDF minifié contient des caractères de contrôle refusés en YAML.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: badges-html
+  namespace: office-tools
+binaryData:
+  index.html: {{ required "badges.html absent ou vide" (.Files.Get "badges.html") | b64enc }}
