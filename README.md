@@ -19,5 +19,8 @@ Le code de l'application est au début de `badges.html`. La bibliothèque jsPDF 
 
 ## Déploiement
 
-Le site est servi par le dépôt `bibimax-org/bibimax-k3s-cluster` (`apps/badges`). Pour le mettre à jour,
-copier `badges.html` vers `apps/badges/files/index.html` dans ce dépôt, puis ouvrir une PR.
+Pousser sur `main` suffit : un webhook prévient ArgoCD, qui lit ce dépôt (`kustomization.yaml`) et met à jour
+<https://badge.k3s.bibimax.fr> en quelques minutes, sans redémarrage. Pour revenir en arrière : `git revert`, puis push.
+
+Le serveur nginx, l'adresse et le placement sur `k3s2` sont dans `bibimax-org/bibimax-k3s-cluster`
+(`apps/badges`, `infrastructure/badges-app.yaml`).
