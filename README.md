@@ -16,6 +16,9 @@ Tout tient dans `badges.html` : ni installation ni serveur, les images restent d
    Cliquer sur un badge de la planche le rouvre dans l'éditeur pour le modifier.
 5. L'imprimer à 100 % et mesurer la réglette de la marge gauche : elle doit faire 100 mm.
 
+Le travail (planche, badges modifiables, éditeur) est enregistré automatiquement dans le navigateur, sur cet
+ordinateur seulement. Le site en ligne et le fichier local ont chacun leur propre enregistrement.
+
 ## Développement
 
 Le code de l'application est au début de `badges.html`. La bibliothèque jsPDF 4.2.1 (MIT), minifiée, est à la fin.

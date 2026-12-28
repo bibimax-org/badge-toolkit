@@ -39,6 +39,8 @@ input[type=text]{width:100%;font:inherit;padding:7px;border:1px solid #9aa6b0;bo
 select{font:inherit;padding:6px;border:1px solid #9aa6b0;border-radius:6px;background:#fff;color:var(--ink)}
 input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;border-radius:6px;background:#fff}
 .hint{color:var(--muted);font-size:13px;margin:0}
+#storage{padding:10px 20px;background:#fff3e0}
+#storage:empty{display:none}
 .warn{color:var(--warn);font-weight:600;margin:0}
 #list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:48vh;overflow:auto}
 #list li{display:grid;grid-template-columns:auto 48px minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 4px 0 4px}
@@ -68,9 +70,11 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <button id="tabEdit" aria-current="page">1. Créer un badge</button>
     <button id="tabSheet">2. Planche PDF <span id="count"></span></button>
   </nav>
+  <span id="saved" class="hint"></span>
 </header>
+<p id="storage" class="warn" role="alert"></p>
 
-<main>
+<main inert>
 <section id="edit" class="screen">
   <div class="stage">
     <canvas id="view" width="1120" height="1120" tabindex="0" role="img" aria-label="Aperçu du badge. Flèches pour déplacer l'image, plus et moins pour zoomer."></canvas>
@@ -137,9 +141,12 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     </label>
     <label class="check"><input type="checkbox" id="ruler" checked> <span>Réglette de 100 mm dans la marge, pour vérifier l'échelle</span></label>
     <label class="check"><input type="checkbox" id="cut" checked> <span>Trait de coupe gris à 44 mm</span></label>
-    <p id="total" class="hint" role="status"></p>
+    <div class="row">
+      <span id="total" class="hint" role="status"></span>
+      <button id="clear">Vider la planche…</button>
+    </div>
     <button class="main" id="pdf">Créer le PDF</button>
-    <p class="hint">À l'impression, choisis 100 % ou « Taille réelle », jamais « Ajuster à la page ». La liste se vide quand tu fermes cette page : garde tes PNG.</p>
+    <p class="hint">À l'impression, choisis 100 % ou « Taille réelle », jamais « Ajuster à la page ».</p>
   </div>
 </section>
 </main>
@@ -170,6 +177,8 @@ const st = {img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'im
 let items = [], nextId = 1, picking = false;
 /* editing = badge de la planche en cours de modification ; draft = travail mis de côté pendant ce temps */
 let editing = null, draft = null;
+
+const newKey = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
 
 let toastTimer;
 function toast(msg) {
@@ -297,6 +306,7 @@ function refresh() {
   const ppi = has ? Math.round(25.4 / st.s) : Infinity;
   const msg = ppi < MIN_PPI ? `Image agrandie à ${ppi} ppp : elle risque d'être floue à l'impression.` : '';
   if ($('ppi').textContent !== msg) $('ppi').textContent = msg;
+  persist();
   if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; paint(); }); }
 }
 
@@ -317,9 +327,11 @@ function pointMm(e) {
   const r = view.getBoundingClientRect();
   return [((e.clientX - r.left) / r.width - .5) * VIEW, ((e.clientY - r.top) / r.height - .5) * VIEW];
 }
-async function loadImage(file) {
-  const url = URL.createObjectURL(file);
-  const img = new Image();
+/* L'image garde son fichier (copié en mémoire) et une clé, pour l'enregistrement dans le navigateur */
+async function loadImage(file, key = newKey()) {
+  const blob = new Blob([await file.arrayBuffer()], {type: file.type});
+  const url = URL.createObjectURL(blob);
+  const img = Object.assign(new Image(), {key, blob});
   img.src = url;
   try {
     await img.decode();
@@ -502,7 +514,7 @@ async function printable(picture) {
   ctx.beginPath(); ctx.arc(PDF_PX / 2, PDF_PX / 2, PDF_PX / 2, 0, 2 * Math.PI); ctx.clip();
   ctx.drawImage(picture, 0, 0, PDF_PX, PDF_PX);
   const jpeg = await toBlob(c, 'image/jpeg', .95);
-  return {url: URL.createObjectURL(jpeg), bytes: new Uint8Array(await jpeg.arrayBuffer())};
+  return {print: newKey(), url: URL.createObjectURL(jpeg), bytes: new Uint8Array(await jpeg.arrayBuffer())};
 }
 /* source = état de l'éditeur (image d'origine et réglages), pour pouvoir rouvrir le badge */
 async function addItem(name, picture, source) {
@@ -591,6 +603,8 @@ function renderPages() {
   $('count').textContent = n ? `(${n})` : '';
   $('total').textContent = n ? `${n} badge${n > 1 ? 's' : ''} sur ${pages.length} page${pages.length > 1 ? 's' : ''} A4` : '';
   $('pdf').disabled = !n;
+  $('clear').hidden = !items.length;
+  persist();
   $('pages').replaceChildren(...(pages.length ? pages : [[]]).map((p, i) => {
     const s = svg('svg', {viewBox: `0 0 ${PAGE.w} ${PAGE.h}`, role: 'img', 'aria-label': `Page ${i + 1}, ${p.length} badges`});
     for (const {it, x, y} of p) {
@@ -613,6 +627,13 @@ function renderPages() {
 }
 function renderSheet() { renderList(); renderPages(); }
 for (const id of ['cut', 'ruler', 'grid']) $(id).onchange = renderPages;
+$('clear').onclick = () => {
+  if (!confirm('Retirer tous les badges de la planche ? Les PNG déjà téléchargés ne sont pas supprimés.')) return;
+  for (const it of items) URL.revokeObjectURL(it.url);
+  items = [];
+  if (editing) stopEditing();
+  renderSheet();
+};
 $('add').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('pdf').onclick = () => {
   try {
@@ -647,7 +668,7 @@ function show(sheet) {
 $('tabEdit').onclick = () => show(false);
 $('tabSheet').onclick = () => show(true);
 function receive(files) {
-  if (!files.length) return;
+  if (!files.length || document.querySelector('main').inert) return;
   if ($('edit').hidden) addFiles(files); else openImage(files[0]);
 }
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); });
@@ -663,8 +684,113 @@ addEventListener('paste', e => {
   if (files.length) { e.preventDefault(); receive(files); }
 });
 
+/* ---------- Enregistrement automatique dans le navigateur (IndexedDB) ----------
+   Magasin « state » : un seul objet décrivant tout le travail. Magasin « files » : images d'origine et
+   JPEG des badges, désignés par leur clé, écrits une fois et supprimés quand plus rien ne les cite. */
+const OPTIONS = {grid: 'value', cut: 'checked', ruler: 'checked'};
+let db = null, rev = 0, lastSaved = '', saveTimer, writing = false;
+
+const plain = ({img, ...rest}) => ({...rest, img: img ? img.key : null});
+function snapshot() {
+  return {
+    nextId,
+    items: items.map(({id, name, on, qty, print, source}) => ({id, name, on, qty, print, source: plain(source)})),
+    editor: {source: plain(st), name: $('name').value},
+    draft: draft && {source: plain(draft.source), name: draft.name},
+    editing: editing && editing.id,
+    options: Object.fromEntries(Object.entries(OPTIONS).map(([id, prop]) => [id, $(id)[prop]])),
+  };
+}
+function persist() {
+  if (!db) return;
+  $('saved').textContent = 'Enregistrement…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 300);
+}
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!db) return;
+  if (writing) return persist();
+  const state = snapshot(), json = JSON.stringify(state);
+  if (json !== lastSaved) {
+    const files = new Map(items.map(it => [it.print, it.bytes]));
+    for (const s of [st, draft && draft.source, ...items.map(it => it.source)])
+      if (s && s.img) files.set(s.img.key, s.img.blob);
+    writing = true;
+    try {
+      await write({...state, rev: rev + 1}, files);
+      rev++;
+      lastSaved = json;
+      $('storage').textContent = '';
+    } catch (e) {
+      $('saved').textContent = '';
+      if (e.conflict) {
+        db = null;
+        $('storage').textContent = "Ton travail a été modifié dans un autre onglet. Recharge cette page pour le retrouver : ce que tu fais ici n'est plus enregistré.";
+      } else $('storage').textContent = "L'enregistrement automatique a échoué (espace disque ?). Garde tes PNG.";
+      return;
+    } finally { writing = false; }
+  }
+  if (JSON.stringify(snapshot()) === lastSaved) $('saved').textContent = 'Travail enregistré dans ce navigateur';
+}
+/* Une seule transaction : tout est écrit, ou rien. Refuse d'écraser le travail d'un autre onglet. */
+function write(state, files) {
+  return new Promise((ok, ko) => {
+    const tx = db.transaction(['state', 'files'], 'readwrite');
+    const states = tx.objectStore('state'), store = tx.objectStore('files'), current = states.get('work');
+    let conflict = false;
+    current.onsuccess = () => {
+      if ((current.result ? current.result.rev : 0) !== rev) { conflict = true; return tx.abort(); }
+      states.put(state, 'work');
+      const keys = store.getAllKeys();
+      keys.onsuccess = () => {
+        const known = new Set(keys.result);
+        for (const k of known) if (!files.has(k)) store.delete(k);
+        for (const [k, v] of files) if (!known.has(k)) store.put(v, k);
+      };
+    };
+    tx.oncomplete = ok;
+    tx.onabort = () => ko(Object.assign(new Error('écriture annulée'), {conflict}));
+  });
+}
+const request = q => new Promise((ok, ko) => { q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
+async function restore() {
+  const opening = indexedDB.open('badges', 1);
+  opening.onupgradeneeded = () => { opening.result.createObjectStore('state'); opening.result.createObjectStore('files'); };
+  const base = await request(opening);
+  const tx = base.transaction(['state', 'files']), store = tx.objectStore('files');
+  const [state, keys, values] = await Promise.all([request(tx.objectStore('state').get('work')), request(store.getAllKeys()), request(store.getAll())]);
+  if (state) {
+    const files = new Map(keys.map((k, i) => [k, values[i]])), images = new Map();
+    const source = async s => {
+      if (s.img && !images.has(s.img)) images.set(s.img, loadImage(files.get(s.img), s.img));
+      return {...s, img: s.img && await images.get(s.img)};
+    };
+    const list = await Promise.all(state.items.map(async it => {
+      const bytes = files.get(it.print);
+      return {...it, bytes, url: URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'})), source: await source(it.source)};
+    }));
+    const editor = await source(state.editor.source), aside = state.draft && {...state.draft, source: await source(state.draft.source)};
+    items = list; nextId = state.nextId; rev = state.rev; draft = aside;
+    editing = items.find(it => it.id === state.editing) || null;
+    for (const id in OPTIONS) $(id)[OPTIONS[id]] = state.options[id];
+    load(editor, state.editor.name);
+  }
+  lastSaved = JSON.stringify(snapshot());
+  db = base;
+}
+$('name').oninput = persist;
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
 refresh();
 renderSheet();
+restore().catch(e => {
+  console.warn(e);   // rien n'est écrit : un travail déjà enregistré reste intact
+  $('storage').textContent = "Le travail enregistré n'a pas pu être relu, et l'enregistrement automatique est désactivé. Garde tes PNG.";
+}).then(() => {
+  document.querySelector('main').inert = false;
+  renderSheet();
+});
 </script>
 
 <!-- jsPDF 4.2.1 (licence MIT), incluse pour fonctionner hors ligne -->
