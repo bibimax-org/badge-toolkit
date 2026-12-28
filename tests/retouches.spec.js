@@ -161,6 +161,15 @@ test('fichier de sauvegarde : contient l\'image retouchée et l\'originale', asy
   await context.close();
 });
 
+test('le message d\'enregistrement ne gêne ni les réglages des outils ni la souris', async ({app}) => {
+  await start(app);
+  await save(app, '#export');
+  await expect(app.locator('#toast')).toContainText('enregistré');
+  const [message, options] = [await app.locator('#toast').boundingBox(), await app.locator('#toolOptions').boundingBox()];
+  expect(message.y + message.height).toBeLessThan(options.y);
+  await expect(app.locator('#toast')).toHaveCSS('pointer-events', 'none');
+});
+
 test('nouvelle image ou autre badge : l\'historique ne déborde pas de l\'un à l\'autre', async ({app}) => {
   await start(app);
   await drag(app, 0, 2);
