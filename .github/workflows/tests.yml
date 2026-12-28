@@ -12,8 +12,12 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        navigateur: [chromium, firefox]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium firefox
-      - run: npm test
+      - run: npx playwright install --with-deps --only-shell ${{ matrix.navigateur }}
+      - run: npm test -- --project=${{ matrix.navigateur }}

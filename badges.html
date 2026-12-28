@@ -166,6 +166,14 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     </div>
     <button class="main" id="pdf">Créer le PDF</button>
     <p class="hint">À l'impression, choisis 100 % ou « Taille réelle », jamais « Ajuster à la page ».</p>
+    <div>
+      <h2>Fichier de sauvegarde</h2>
+      <div class="row">
+        <button id="saveFile">Enregistrer la planche…</button>
+        <label class="file">Ouvrir une planche…<input type="file" id="openFile" accept=".badges"></label>
+      </div>
+      <p class="hint">Contient les badges modifiables, avec leurs images. Pour garder une copie ou changer d'ordinateur.</p>
+    </div>
   </div>
 </section>
 </main>
@@ -685,6 +693,7 @@ function renderPages() {
   $('total').textContent = n ? `${n} badge${n > 1 ? 's' : ''} sur ${pages.length} page${pages.length > 1 ? 's' : ''} A4` : '';
   $('pdf').disabled = !n;
   $('clear').hidden = !items.length;
+  $('saveFile').disabled = !items.length;
   persist();
   $('pages').replaceChildren(...(pages.length ? pages : [[]]).map((p, i) => {
     const s = svg('svg', {viewBox: `0 0 ${PAGE.w} ${PAGE.h}`, role: 'img', 'aria-label': `Page ${i + 1}, ${p.length} badges`});
@@ -750,6 +759,8 @@ $('tabEdit').onclick = () => show(false);
 $('tabSheet').onclick = () => show(true);
 function receive(files) {
   if (!files.length || document.querySelector('main').inert) return;
+  const project = files.find(f => /\.badges$/i.test(f.name));
+  if (project) return openProject(project);
   if ($('edit').hidden) addFiles(files); else openImage(files[0]);
 }
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); });
@@ -782,6 +793,44 @@ function snapshot() {
     options: Object.fromEntries(Object.entries(OPTIONS).map(([id, prop]) => [id, $(id)[prop]])),
   };
 }
+/* Fichiers cités par snapshot() : images d'origine (Blob) et JPEG des badges (octets), par clé */
+function usedFiles() {
+  const files = new Map(items.map(it => [it.print, it.bytes]));
+  for (const s of [st, draft && draft.source, ...items.map(it => it.source)])
+    if (s && s.img) files.set(s.img.key, s.img.blob);
+  return files;
+}
+/* Recharge un travail décrit par snapshot(). Tout est vérifié et décodé avant de remplacer quoi que ce soit. */
+async function bringBack(state, files) {
+  const check = ok => { if (!ok) throw new Error('contenu invalide'); };
+  const images = new Map();
+  const source = async s => {
+    s = {...NEUTRAL, ...s};   // NEUTRAL : travaux d'avant les retouches
+    check(['x', 'y', 's', 'w', 'h', ...Object.keys(NEUTRAL)].every(k => Number.isFinite(s[k])) && s.s > 0);
+    check(/^#[0-9a-f]{6}$/i.test(s.color) && ['image', 'color', 'stretch'].includes(s.ring));
+    if (s.img && !images.has(s.img)) {
+      check(files.get(s.img) instanceof Blob);
+      images.set(s.img, loadImage(files.get(s.img), s.img));
+    }
+    return {...Object.fromEntries(Object.keys(st).map(k => [k, s[k]])), img: s.img ? await images.get(s.img) : null};
+  };
+  const list = await Promise.all(state.items.map(async ({id, name, on, qty, print, source: s}) => {
+    const bytes = files.get(print);
+    check(bytes instanceof Uint8Array && typeof name === 'string' && Number.isInteger(id) && Number.isInteger(qty) && qty > 0 && qty < 100);
+    return {id, name, on: !!on, qty, print, bytes, source: await source(s)};
+  }));
+  const editor = await source(state.editor.source), aside = state.draft && {source: await source(state.draft.source), name: String(state.draft.name)};
+  const current = list.find(it => it.id === state.editing) || null;
+  check(!current || aside);
+
+  for (const it of items) URL.revokeObjectURL(it.url);
+  for (const it of list) it.url = URL.createObjectURL(new Blob([it.bytes], {type: 'image/jpeg'}));
+  items = list; editing = current; draft = current && aside;
+  nextId = Math.max(0, ...list.map(it => it.id)) + 1;
+  for (const id in OPTIONS) $(id)[OPTIONS[id]] = state.options[id];
+  if (!GRIDS[$('grid').value]) $('grid').value = '20';
+  load(editor, String(state.editor.name));
+}
 function persist() {
   if (!db) return;
   $('saved').textContent = 'Enregistrement…';
@@ -794,12 +843,9 @@ async function saveNow() {
   if (writing) return persist();
   const state = snapshot(), json = JSON.stringify(state);
   if (json !== lastSaved) {
-    const files = new Map(items.map(it => [it.print, it.bytes]));
-    for (const s of [st, draft && draft.source, ...items.map(it => it.source)])
-      if (s && s.img) files.set(s.img.key, s.img.blob);
     writing = true;
     try {
-      await write({...state, rev: rev + 1}, files);
+      await write({...state, rev: rev + 1}, usedFiles());
       rev++;
       lastSaved = json;
       $('storage').textContent = '';
@@ -842,24 +888,57 @@ async function restore() {
   const tx = base.transaction(['state', 'files']), store = tx.objectStore('files');
   const [state, keys, values] = await Promise.all([request(tx.objectStore('state').get('work')), request(store.getAllKeys()), request(store.getAll())]);
   if (state) {
-    const files = new Map(keys.map((k, i) => [k, values[i]])), images = new Map();
-    const source = async s => {
-      if (s.img && !images.has(s.img)) images.set(s.img, loadImage(files.get(s.img), s.img));
-      return {...NEUTRAL, ...s, img: s.img && await images.get(s.img)};   // NEUTRAL : travaux d'avant les retouches
-    };
-    const list = await Promise.all(state.items.map(async it => {
-      const bytes = files.get(it.print);
-      return {...it, bytes, url: URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'})), source: await source(it.source)};
-    }));
-    const editor = await source(state.editor.source), aside = state.draft && {...state.draft, source: await source(state.draft.source)};
-    items = list; nextId = state.nextId; rev = state.rev; draft = aside;
-    editing = items.find(it => it.id === state.editing) || null;
-    for (const id in OPTIONS) $(id)[OPTIONS[id]] = state.options[id];
-    load(editor, state.editor.name);
+    await bringBack(state, new Map(keys.map((k, i) => [k, values[i]])));
+    rev = state.rev;
   }
   lastSaved = JSON.stringify(snapshot());
   db = base;
 }
+
+/* ---------- Fichier de sauvegarde (.badges) ----------
+   JSON : {format, version, state: snapshot(), files: {clé: {type, data en base64}}} */
+const FORMAT = 'badge-toolkit', VERSION = 1;
+const toBase64 = blob => new Promise((ok, ko) => {
+  const reader = new FileReader();
+  reader.onload = () => ok(reader.result.slice(reader.result.indexOf(',') + 1));
+  reader.onerror = () => ko(reader.error);
+  reader.readAsDataURL(blob);
+});
+$('saveFile').onclick = async () => {
+  try {
+    const state = snapshot(), files = {};
+    for (const [key, f] of usedFiles())
+      files[key] = f instanceof Blob ? {type: f.type, data: await toBase64(f)} : {data: await toBase64(new Blob([f]))};
+    const day = new Date(), two = n => String(n).padStart(2, '0');
+    const name = `planche ${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.badges`;
+    download(new Blob([JSON.stringify({format: FORMAT, version: VERSION, state, files})], {type: 'application/octet-stream'}), name);
+    toast(`« ${name} » enregistré, avec ${state.items.length} badge${state.items.length > 1 ? 's' : ''}.`);
+  } catch (e) { toast("La planche n'a pas pu être enregistrée : " + e.message); }
+};
+async function openProject(file) {
+  const main = document.querySelector('main');
+  try {
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { data = {}; }
+    if (!data || data.format !== FORMAT) return toast(`« ${file.name} » n'est pas une planche de badges.`);
+    if (data.version > VERSION) return toast(`« ${file.name} » vient d'une version plus récente de l'application : recharge ou mets à jour cette page.`);
+    if ((items.length || st.img) && !confirm('Remplacer la planche et le badge en cours par le contenu du fichier ?')) return;
+    main.inert = true;
+    const files = new Map(Object.entries(data.files).map(([key, f]) => {
+      const bytes = Uint8Array.from(atob(f.data), c => c.charCodeAt(0));
+      return [key, typeof f.type === 'string' ? new Blob([bytes], {type: f.type}) : bytes];
+    }));
+    await bringBack(data.state, files);
+    renderSheet();
+    show(true);
+    toast(`« ${file.name} » ouvert.`);
+  } catch (e) {
+    console.warn(e);
+    toast(`« ${file.name} » est abîmé : rien n'a été changé.`);
+  } finally { main.inert = false; }
+}
+$('openFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openProject(f); };
+
 $('name').oninput = persist;
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 

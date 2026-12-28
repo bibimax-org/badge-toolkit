@@ -5,6 +5,7 @@ README.md
 *.jpg
 *.jpeg
 *.pdf
+*.badges
 node_modules/
 test-results/
 tests/

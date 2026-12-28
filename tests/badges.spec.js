@@ -1,4 +1,5 @@
 const {test: base, expect} = require('@playwright/test');
+const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {image, readPng, readPdf} = require('./outils');
@@ -408,6 +409,79 @@ test('deux onglets : le plus ancien prévient au lieu d\'écraser', async ({app,
   await other.reload();
   await ready(other);
   await expect(other.locator('#list .name')).toHaveText(['un']);
+});
+
+test('fichier de sauvegarde : rouvert dans un autre navigateur, badges modifiables', async ({app, browser}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#fill32').click();
+  await app.locator('#color').fill('#ff0080');
+  await ring(app, 'color');
+  await app.locator('#light').evaluate(e => { e.value = 10; e.dispatchEvent(new Event('input')); });
+  await save(app, '#export');
+  await sheet(app, image('autre.png', 100, 100, PINK));
+  await expect(app.locator('#list .name')).toHaveText(['badge vert', 'autre']);
+  await app.locator('#list input[type=number]').first().fill('5');
+  await app.locator('#grid').selectOption('15');
+  const file = await save(app, '#saveFile');
+  expect(file.name).toMatch(/^planche \d{4}-\d\d-\d\d\.badges$/);
+  const project = {name: file.name, mimeType: 'application/octet-stream', buffer: fs.readFileSync(file.path)};
+
+  const context = await browser.newContext(), other = await context.newPage();
+  await other.goto(URL_APP);
+  await ready(other);
+  await other.locator('#tabSheet').click();
+  await expect(other.locator('#saveFile')).toBeDisabled();
+  await other.locator('#openFile').setInputFiles(project);   // planche vide : aucune confirmation
+  await expect(other.locator('#list .name')).toHaveText(['badge vert', 'autre']);
+  await expect(other.locator('#total')).toHaveText('6 badges sur 1 page A4');
+  await expect(other.locator('#grid')).toHaveValue('15');
+  await saved(other);
+  await other.reload();   // et il est gardé dans ce navigateur
+  await ready(other);
+  await other.locator('#tabSheet').click();
+  await other.locator('#pages .badge').first().click();
+  await expect(other.locator('#light')).toHaveValue('10');
+  await other.locator('#tones summary').click();
+  await other.locator('#toneReset').click();
+  const png = await readPng(other, (await save(other, '#export')).path, [0, 18]);
+  near(png.at[0], [...GREEN, 255]); near(png.at[1], [...PINK, 255]);
+  await context.close();
+});
+
+test('fichier de sauvegarde : confirmation, fichiers refusés sans rien changer', async ({app}) => {
+  await sheet(app, image('un.png', 100, 100, GREEN));
+  await expect(app.locator('#list .name')).toHaveText(['un']);
+  const good = JSON.parse(fs.readFileSync((await save(app, '#saveFile')).path, 'utf8'));
+  await sheet(app, image('deux.png', 100, 100, PINK));
+  await expect(app.locator('#list .name')).toHaveText(['un', 'deux']);
+  const load = data => app.locator('#openFile').setInputFiles({name: 'x.badges', mimeType: 'application/octet-stream',
+    buffer: Buffer.from(typeof data === 'string' ? data : JSON.stringify(data))});
+  const toast = app.locator('#toast'), changed = edit => { const d = structuredClone(good); edit(d); return d; };
+
+  await load('pas du JSON');
+  await expect(toast).toContainText('pas une planche');
+  await load(changed(d => { d.version = 99; }));
+  await expect(toast).toContainText('version plus récente');
+
+  app.on('dialog', d => d.accept());
+  const broken = [d => { d.files = {}; }, d => { delete d.state.editor; }, d => { d.state.items[0].source.s = 'x'; }, d => { d.state.items[0].qty = 1e9; }];
+  for (const edit of broken) {
+    await toast.evaluate(e => { e.textContent = ''; });
+    await load(changed(edit));
+    await expect(toast).toContainText('abîmé');
+    await expect(app.locator('#list .name')).toHaveText(['un', 'deux']);
+  }
+  await load(good);
+  await expect(app.locator('#list .name')).toHaveText(['un']);
+
+  app.removeAllListeners('dialog');
+  await sheet(app, image('trois.png', 100, 100, PINK));
+  await expect(app.locator('#list .name')).toHaveText(['un', 'trois']);
+  const asked = app.waitForEvent('dialog');
+  const loading = load(good);
+  await (await asked).dismiss();
+  await loading;
+  await expect(app.locator('#list .name')).toHaveText(['un', 'trois']);
 });
 
 test('stockage du navigateur indisponible : prévenu, mais l\'appli marche', async ({page}) => {
