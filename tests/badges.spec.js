@@ -5,12 +5,17 @@ const {image, readPng, readPdf} = require('./outils');
 
 const GREEN = [0, 160, 0], PINK = [255, 0, 128];
 
+const URL_APP = pathToFileURL(path.join(__dirname, '..', 'badges.html')).href;
+const ready = page => expect(page.locator('main')).not.toHaveAttribute('inert');
+const saved = page => expect(page.locator('#saved')).toHaveText('Travail enregistré dans ce navigateur');
+
 /* Ouvre la page comme un double-clic ; toute erreur JavaScript fait échouer le test. */
 const test = base.extend({
   app: async ({page}, use) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(pathToFileURL(path.join(__dirname, '..', 'badges.html')).href);
+    await page.goto(URL_APP);
+    await ready(page);
     await use(page);
     expect(errors).toEqual([]);
   },
@@ -226,6 +231,103 @@ test('modification : annuler, enregistrer comme nouveau, PNG importé, confirmat
   await app.locator('#tabEdit').click();
   await expect(app.locator('#editing')).toBeHidden();
   await expect(app.locator('#export')).toBeDisabled();
+});
+
+test('travail retrouvé après rechargement : planche, options, éditeur', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#fill32').click();
+  await app.locator('#color').fill('#ff0080');
+  await ring(app, 'color');
+  await save(app, '#export');
+  await sheet(app, image('autre.png', 100, 100, PINK));
+  await expect(app.locator('#list .name')).toHaveText(['badge vert', 'autre']);
+  await app.locator('#list input[type=number]').first().fill('3');
+  await app.locator('#list input[type=checkbox]').nth(1).uncheck();
+  await app.locator('#grid').selectOption('24');
+  await app.locator('#cut').uncheck();
+  await app.locator('#tabEdit').click();
+  await open(app, image('encours.png', 300, 300, PINK));
+  await app.locator('#name').fill('pas fini');
+  await saved(app);
+
+  await app.reload();
+  await ready(app);
+  await expect(app.locator('#name')).toHaveValue('pas fini');
+  await expect(app.locator('#export')).toBeEnabled();
+  await app.locator('#tabSheet').click();
+  await expect(app.locator('#list .name')).toHaveText(['badge vert', 'autre']);
+  await expect(app.locator('#total')).toHaveText('3 badges sur 1 page A4');
+  await expect(app.locator('#grid')).toHaveValue('24');
+  await expect(app.locator('#cut')).not.toBeChecked();
+  expect(readPdf((await save(app, '#pdf')).path).pages.map(p => p.images.length)).toEqual([3]);
+
+  // Le badge reste modifiable depuis son image d'origine
+  await app.locator('#pages .badge').first().click();
+  await expect(app.locator('#color')).toHaveValue('#ff0080');
+  await ring(app, 'image');
+  await app.locator('#fill44').click();
+  const png = await readPng(app, (await save(app, '#export')).path, [0, 21.8]);
+  for (const p of png.at) near(p, [...GREEN, 255]);
+});
+
+test('modification en cours retrouvée après rechargement', async ({app}) => {
+  await sheet(app, image('un.png', 100, 100, GREEN));
+  await app.getByRole('button', {name: 'Modifier : un'}).click();
+  await app.locator('#color').fill('#0000ff');
+  await saved(app);
+  await app.reload();
+  await ready(app);
+  await expect(app.locator('#editingName')).toHaveText('« un »');
+  await expect(app.locator('#color')).toHaveValue('#0000ff');
+  await app.locator('#cancel').click();
+  await expect(app.locator('#list .name')).toHaveText(['un']);
+  await app.locator('#tabEdit').click();
+  await expect(app.locator('#export')).toBeDisabled();   // l'éditeur était vide avant
+});
+
+test('vider la planche, et ne plus garder ses images', async ({app}) => {
+  await sheet(app, image('un.png', 100, 100, GREEN), image('deux.png', 100, 100, PINK));
+  await expect(app.locator('#list .name')).toHaveText(['un', 'deux']);
+  await saved(app);
+  app.once('dialog', d => d.dismiss());
+  await app.locator('#clear').click();
+  await expect(app.locator('#list li')).toHaveCount(2);
+  app.once('dialog', d => d.accept());
+  await app.locator('#clear').click();
+  await expect(app.locator('#list li')).toHaveCount(0);
+  await saved(app);
+  await app.reload();
+  await ready(app);
+  await expect(app.locator('#list li')).toHaveCount(0);
+  expect(await app.evaluate(() => new Promise(ok => {
+    indexedDB.open('badges').onsuccess = e =>
+      e.target.result.transaction('files').objectStore('files').count().onsuccess = c => ok(c.target.result);
+  }))).toBe(0);
+});
+
+test('deux onglets : le plus ancien prévient au lieu d\'écraser', async ({app, context}) => {
+  const other = await context.newPage();
+  await other.goto(URL_APP);
+  await ready(other);
+  await sheet(app, image('un.png', 100, 100, GREEN));
+  await expect(app.locator('#list li')).toHaveCount(1);
+  await saved(app);
+  await sheet(other, image('deux.png', 100, 100, PINK));
+  await expect(other.locator('#storage')).toContainText('modifié dans un autre onglet');
+  await expect(app.locator('#storage')).toBeEmpty();
+  await other.reload();
+  await ready(other);
+  await expect(other.locator('#list .name')).toHaveText(['un']);
+});
+
+test('stockage du navigateur indisponible : prévenu, mais l\'appli marche', async ({page}) => {
+  await page.addInitScript(() => { IDBFactory.prototype.open = () => { throw new Error('refusé'); }; });
+  await page.goto(URL_APP);
+  await ready(page);
+  await expect(page.locator('#storage')).toContainText('Garde tes PNG');
+  await open(page, image('vert.png', 600, 600, GREEN));
+  expect((await save(page, '#export')).name).toBe('badge vert.png');
+  await expect(page.locator('#count')).toHaveText('(1)');
 });
 
 for (const [grid, margin] of [['15', 22.5], ['20', 26.5], ['24', 9]]) {
