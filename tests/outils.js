@@ -10,15 +10,19 @@ function chunk(type, data) {
   return out;
 }
 
-/* Image unie, prête pour setInputFiles */
-function image(name, w, h, [r, g, b]) {
+/* Image prête pour setInputFiles ; color = [r, v, b], ou une fonction (x, y) qui le rend */
+function image(name, w, h, color) {
   const head = Buffer.alloc(13);
   head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4);
   head[8] = 8; head[9] = 2;   // 8 bits, RVB
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3, Buffer.from([r, g, b]))]);
+  const at = typeof color === 'function' ? color : () => color, rows = [];
+  for (let y = 0; y < h; y++) {
+    rows.push(0);
+    for (let x = 0; x < w; x++) rows.push(...at(x, y));
+  }
   const buffer = Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head),
-    chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0)),
+    chunk('IDAT', zlib.deflateSync(Buffer.from(rows))), chunk('IEND', Buffer.alloc(0)),
   ]);
   return {name, mimeType: 'image/png', buffer};
 }
