@@ -32,9 +32,16 @@ button[aria-pressed=true],nav button[aria-current=page]{background:#dceef1;borde
 #sheet{grid-template-columns:minmax(0,1fr) 380px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.canvas{position:relative}
+.canvas{position:relative;overflow:hidden;border-radius:8px}
+#brushRing{position:absolute;border-radius:50%;border:1px solid #fff;outline:1px solid #111;transform:translate(-50%,-50%);pointer-events:none}
+canvas#view.paint{cursor:crosshair}
+#toolOptions{margin-top:8px;text-align:center}
+#toolOptions .row{justify-content:center}
+.opt{display:flex;gap:6px;align-items:center}
+.opt input[type=range]{width:90px}
+.opt output{min-width:46px;font-variant-numeric:tabular-nums;text-align:left}
 .views{justify-content:center;margin-top:10px}
-.stage{width:100%;max-width:min(660px,calc(100vh - 160px));min-width:260px;margin:0 auto}
+.stage{width:100%;max-width:min(660px,calc(100vh - 250px));min-width:260px;margin:0 auto}
 canvas#view{display:block;width:100%;aspect-ratio:1;background:#d5dbe0;border-radius:8px;touch-action:none;cursor:grab}
 canvas#view.drag{cursor:grabbing}
 canvas#view.pick{cursor:crosshair}
@@ -45,6 +52,21 @@ input[type=text]{width:100%;font:inherit;padding:7px;border:1px solid #9aa6b0;bo
 select{font:inherit;padding:6px;border:1px solid #9aa6b0;border-radius:6px;background:#fff;color:var(--ink)}
 input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;border-radius:6px;background:#fff}
 .hint{color:var(--muted);font-size:13px;margin:0}
+#helpOpen{margin-left:auto;width:36px;height:36px;padding:0;border-radius:50%;font-weight:700;font-size:17px}
+.empty button{pointer-events:auto;margin-top:12px}
+#help{width:min(760px,94vw);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+#help::backdrop{background:#1d273099}
+#help .top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:12px 20px}
+#help .top h2{font-size:18px;margin:0}
+#help .text{padding:4px 20px 20px}
+#help h3{font-size:16px;margin:22px 0 6px}
+#help p{margin:6px 0}
+#help ol,#help ul{margin:6px 0;padding-left:22px}
+#help li{margin:4px 0}
+#help kbd{font:inherit;font-size:13px;border:1px solid #9aa6b0;border-radius:4px;padding:0 5px;background:var(--bg);white-space:nowrap}
+#help .circles{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+#help .circles svg{width:170px;flex:none}
+#help .circles div{flex:1 1 260px}
 #storage{padding:10px 20px;background:#fff3e0}
 #storage:empty{display:none}
 .warn{color:var(--warn);font-weight:600;margin:0}
@@ -63,7 +85,7 @@ input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;bo
 #list input[type=number]{width:58px;font:inherit;padding:2px 4px}
 #pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 #pages svg{display:block;width:100%;max-width:480px;margin:auto;background:#fff;box-shadow:0 1px 5px #0003}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;max-width:90vw}
+#toast{position:fixed;left:50%;top:66px;z-index:1;pointer-events:none;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;max-width:90vw}
 #toast:empty{display:none}
 body.over{outline:4px dashed var(--accent);outline-offset:-6px}
 @media(max-width:820px){#edit,#sheet{grid-template-columns:minmax(0,1fr)}}
@@ -77,6 +99,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <button id="tabSheet">2. Planche PDF <span id="count"></span></button>
   </nav>
   <span id="saved" class="hint"></span>
+  <button id="helpOpen" title="Aide" aria-label="Aide">?</button>
 </header>
 <p id="storage" class="warn" role="alert"></p>
 
@@ -85,11 +108,36 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
   <div class="stage">
     <div class="canvas">
       <canvas id="view" width="1120" height="1120" tabindex="0" role="img" aria-label="Aperçu du badge. Flèches pour déplacer l'image, plus et moins pour zoomer."></canvas>
-      <div class="empty" id="empty"><strong>Dépose une image ici</strong><span>ou colle-la avec Ctrl+V</span></div>
+      <div class="empty" id="empty"><strong>Dépose une image ici</strong><span>ou colle-la avec Ctrl+V</span><button id="helpFirst">Première fois ? Voir l'aide</button></div>
+      <div id="brushRing" hidden></div>
     </div>
     <div class="row views" role="group" aria-label="Affichage">
       <button id="viewCut" aria-pressed="true">Découpe 32 / 44 mm</button>
       <button id="viewFinished" aria-pressed="false">Badge fini</button>
+    </div>
+    <div class="row views" role="group" aria-label="Outils">
+      <button data-tool="move" aria-pressed="true">Déplacer</button>
+      <button data-tool="brush" aria-pressed="false">Pinceau</button>
+      <button data-tool="eraser" aria-pressed="false">Gomme</button>
+      <button data-tool="restore" aria-pressed="false">Restaurer</button>
+      <button data-tool="wand" aria-pressed="false">Baguette</button>
+      <button id="undo" title="Annuler (Ctrl+Z)" aria-label="Annuler la retouche">↶</button>
+      <button id="redo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir la retouche">↷</button>
+    </div>
+    <div id="toolOptions" hidden>
+      <p class="hint" id="toolHint"></p>
+      <div class="row">
+        <span class="row" data-for="brush">
+          <input type="color" id="paintColor" value="#000000" aria-label="Couleur du pinceau">
+          <button id="paintPick" aria-pressed="false">Pipette</button>
+        </span>
+        <label class="opt" data-for="brush eraser restore">Taille <input type="range" id="size" min="0.3" max="15" step="0.1" value="3"><output></output></label>
+        <label class="opt" data-for="brush eraser restore">Douceur <input type="range" id="soft" min="0" max="100" value="20"><output></output></label>
+        <label class="opt" data-for="brush eraser restore">Opacité <input type="range" id="opacity" min="5" max="100" value="100"><output></output></label>
+        <label class="opt" data-for="wand">Tolérance <input type="range" id="tolerance" min="0" max="100" value="15"><output></output></label>
+        <label class="check" data-for="wand"><input type="checkbox" id="near" checked> <span>Zone qui se touche seulement</span></label>
+        <button id="restoreAll" data-for="restore">Tout restaurer</button>
+      </div>
     </div>
   </div>
   <div class="panel">
@@ -120,7 +168,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <p class="hint">Visible là où l'image ne couvre pas le badge.</p>
     </div>
     <details id="tones">
-      <summary>Retouches de l'image<span id="toned"></span></summary>
+      <summary>Luminosité et couleurs<span id="toned"></span></summary>
       <label class="tone">Luminosité <input type="range" id="light" min="-50" max="50" value="0"><output for="light"></output></label>
       <label class="tone">Contraste <input type="range" id="contrast" min="-50" max="50" value="0"><output for="contrast"></output></label>
       <label class="tone">Saturation <input type="range" id="satur" min="-100" max="100" value="0"><output for="satur"></output></label>
@@ -179,6 +227,82 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
 </main>
 <div id="toast" role="status"></div>
 
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="top"><h2 id="helpTitle">Aide</h2><button id="helpClose" autofocus>Fermer</button></div>
+  <div class="text">
+    <p>Cette application prépare des badges ronds à partir de tes images, puis les range sur une feuille A4 à imprimer et à découper.</p>
+
+    <h3>En bref</h3>
+    <ol>
+      <li>Dans « Créer un badge », ouvre une image, dépose-la dans la page ou colle-la avec <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+      <li>Déplace-la et zoome jusqu'à ce que le sujet tienne dans le petit cercle.</li>
+      <li>Clique sur « Enregistrer le PNG et l'ajouter à la planche ». Recommence pour chaque badge.</li>
+      <li>Dans « Planche PDF », choisis le nombre d'exemplaires, puis « Créer le PDF ».</li>
+      <li>Imprime le PDF à 100 %, découpe les badges et monte-les avec ta presse.</li>
+    </ol>
+
+    <h3>Les deux cercles</h3>
+    <div class="circles">
+      <svg viewBox="0 0 48 48" role="img" aria-label="Petit cercle de 32 mm au centre du grand cercle de 44 mm">
+        <circle cx="24" cy="24" r="22" fill="#bfe0e5" stroke="#111" stroke-width=".3" stroke-dasharray="1 1"/>
+        <circle cx="24" cy="24" r="16" fill="#fff" stroke="#111" stroke-width=".3" stroke-dasharray="1 1"/>
+        <g text-anchor="middle" font-size="3" font-family="system-ui, sans-serif" fill="#1d2730">
+          <text x="24" y="23.5">32 mm</text><text x="24" y="27.5">face visible</text><text x="24" y="6.6">44 mm</text>
+        </g>
+      </svg>
+      <div>
+        <p><strong>32 mm</strong> : ce qu'on verra sur le badge fini. Garde l'important à l'intérieur.</p>
+        <p><strong>44 mm</strong> : le trait de découpe. La couronne entre les deux se replie derrière le badge.</p>
+        <p>Le bouton « Badge fini », sous l'image, montre le résultat une fois monté.</p>
+      </div>
+    </div>
+
+    <h3>Remplir la couronne</h3>
+    <ul>
+      <li><strong>L'image</strong> : elle continue jusqu'au bord. La couleur de fond remplit ce qui manque.</li>
+      <li><strong>Couleur de fond unie</strong> : une couronne d'une seule couleur, à prendre dans l'image avec la pipette.</li>
+      <li><strong>Bords étirés</strong> : les couleurs du bord de l'image sont prolongées vers l'extérieur. Pratique quand l'image est trop petite.</li>
+    </ul>
+
+    <h3>Retoucher l'image</h3>
+    <p>Les outils sont sous l'image. Ton image d'origine n'est jamais modifiée.</p>
+    <ul>
+      <li><strong>Déplacer</strong> : l'outil de départ, pour placer l'image.</li>
+      <li><strong>Pinceau</strong> : peint avec la couleur choisie.</li>
+      <li><strong>Gomme</strong> : efface l'image et laisse voir la couleur de fond.</li>
+      <li><strong>Restaurer</strong> : fait revenir l'image d'origine là où tu passes.</li>
+      <li><strong>Baguette</strong> : efface d'un clic une zone de même couleur, comme un fond blanc. Si elle en prend trop, annule et baisse la tolérance.</li>
+      <li><strong>Luminosité et couleurs</strong>, à droite : utile si tes impressions sortent trop sombres.</li>
+    </ul>
+
+    <h3>Préparer la planche</h3>
+    <ul>
+      <li>Clique sur un badge pour le modifier. Décoche-le pour ne pas l'imprimer, sans le perdre.</li>
+      <li>20 badges tiennent sur une feuille. Choisis 15 pour découper plus à l'aise, ou 24 si ton imprimante accepte des marges de 9 mm.</li>
+      <li>« Ajouter des PNG existants » reprend des badges déjà enregistrés.</li>
+    </ul>
+
+    <h3>Imprimer à la bonne taille</h3>
+    <p>Choisis « 100 % » ou « Taille réelle », jamais « Ajuster à la page ». Mesure ensuite la réglette dans la marge gauche : si elle ne fait pas 100 mm, les badges n'auront pas la bonne taille.</p>
+
+    <h3>Retrouver ton travail</h3>
+    <ul>
+      <li>Tout est gardé automatiquement dans ce navigateur, sur cet ordinateur. Tes images ne sont envoyées nulle part.</li>
+      <li>« Enregistrer la planche… » crée un fichier <code>.badges</code>, à rouvrir sur un autre ordinateur. C'est aussi ta copie de secours si les données du navigateur sont effacées.</li>
+    </ul>
+
+    <h3>Raccourcis</h3>
+    <ul>
+      <li>Molette, ou <kbd>+</kbd> et <kbd>-</kbd> : zoomer.</li>
+      <li>Flèches : déplacer l'image. Avec <kbd>Maj</kbd> : plus vite.</li>
+      <li>Bouton du milieu de la souris : déplacer l'image, même avec un pinceau.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> et <kbd>Ctrl</kbd>+<kbd>Y</kbd> : annuler et rétablir une retouche.</li>
+      <li><kbd>Échap</kbd> : quitter la pipette ou fermer cette aide.</li>
+    </ul>
+    <p class="hint">Les flèches et <kbd>+</kbd> <kbd>-</kbd> agissent quand l'image est sélectionnée : clique d'abord dessus.</p>
+  </div>
+</dialog>
+
 <script>
 'use strict';
 /* Toutes les dimensions sont en millimètres. */
@@ -202,7 +326,8 @@ const view = $('view');
 /* s = mm par pixel de l'image ; x, y = centre de l'image par rapport au centre du badge */
 /* ring = contenu de la couronne : 'image', 'color' (unie) ou 'stretch' (bords étirés) */
 const NEUTRAL = {light: 0, contrast: 0, satur: 0};   // retouches de l'image, en %
-const st = {...NEUTRAL, img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
+/* edit = copie retouchée de l'image, {key, canvas, blob}, ou null si elle est intacte */
+const st = {...NEUTRAL, edit: null, img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
 let items = [], nextId = 1, picking = false, viewing = 'cut';
 /* editing = badge de la planche en cours de modification ; draft = travail mis de côté pendant ce temps */
 let editing = null, draft = null;
@@ -222,6 +347,14 @@ function newCanvas(px) {
   c.width = c.height = px;
   return c;
 }
+/* Canvas gardé en mémoire centrale : les retouches relisent souvent ses pixels */
+function canvasOf(width, height, src) {
+  const c = Object.assign(document.createElement('canvas'), {width, height});
+  const ctx = c.getContext('2d', {willReadFrequently: true});
+  ctx.imageSmoothingQuality = 'high';
+  if (src) ctx.drawImage(src, 0, 0, width, height);
+  return c;
+}
 function disc(ctx, d) { ctx.beginPath(); ctx.arc(0, 0, d / 2, 0, 2 * Math.PI); }
 function toneFilter() {
   if (Object.keys(NEUTRAL).every(k => !st[k])) return 'none';
@@ -229,15 +362,16 @@ function toneFilter() {
 }
 /* Image retouchée, recalculée seulement quand l'image ou un réglage change */
 let tonedCache = {};
+const pixels = () => st.edit ? st.edit.canvas : st.img;
 function tonedImage() {
-  const filter = toneFilter();
-  if (filter === 'none') return st.img;
-  if (tonedCache.img !== st.img || tonedCache.filter !== filter) {
-    const canvas = Object.assign(document.createElement('canvas'), {width: st.w, height: st.h});
-    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  const filter = toneFilter(), src = pixels();
+  if (filter === 'none') return src;
+  if (tonedCache.src !== src || tonedCache.filter !== filter) {
+    const canvas = canvasOf(st.edit ? src.width : st.w, st.edit ? src.height : st.h);
+    const ctx = canvas.getContext('2d');
     ctx.filter = filter;
-    ctx.drawImage(st.img, 0, 0, st.w, st.h);
-    tonedCache = {img: st.img, filter, canvas};
+    ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+    tonedCache = {src, filter, canvas};
   }
   return tonedCache.canvas;
 }
@@ -251,7 +385,9 @@ function drawBadge(ctx) {
   ctx.fillStyle = st.color;
   ctx.fillRect(-CUT, -CUT, 2 * CUT, 2 * CUT);
   if (st.ring === 'stretch' && st.img) {
-    ctx.drawImage(stretchedRing(ctx.canvas === view ? 440 : PNG_PX), -CUT / 2, -CUT / 2, CUT, CUT);
+    // pendant un coup de pinceau, l'aperçu garde la couronne précédente, pour rester fluide
+    const ring = ctx.canvas !== view ? stretchedRing(PNG_PX) : stroke && lastRing || (lastRing = stretchedRing(440));
+    ctx.drawImage(ring, -CUT / 2, -CUT / 2, CUT, CUT);
   }
   if (st.ring !== 'image') { disc(ctx, FACE); ctx.clip(); }
   drawImg(ctx);
@@ -261,6 +397,7 @@ function drawBadge(ctx) {
 /* Couronne étirée : chaque rayon prolonge la couleur du bord de l'image (au plus loin, le cercle de
    32 mm), avec un flou angulaire croissant vers l'extérieur. Rend un carré de 44 mm, vide au centre. */
 const ANGLES = 2048, BLURS = 12, BLUR_MAX = ANGLES * 5 / 360;
+let lastRing = null;
 const samplers = {};
 function stretchedRing(px) {
   const n = px < PNG_PX ? 512 : 1024, R = FACE / 2;   // aperçu allégé, pour rester fluide au déplacement
@@ -361,6 +498,7 @@ function paintFinished(ctx) {
 }
 function paint() {
   const ctx = mmContext(view, VIEWS[viewing]);
+  if (stroke) ctx.imageSmoothingQuality = 'low';   // fluidité pendant le trait
   if (viewing === 'finished') return paintFinished(ctx);
   ctx.globalAlpha = .25; drawImg(ctx); ctx.globalAlpha = 1;
   drawBadge(ctx);
@@ -377,11 +515,14 @@ function refresh() {
     $(id).value = st[id];
     $(id).nextElementSibling.value = (st[id] > 0 ? '+' : '') + st[id];
   }
+  for (const b of toolButtons) b.disabled = !has;
+  $('undo').disabled = !undos.length;
+  $('redo').disabled = !redos.length;
   const toned = toneFilter() !== 'none';
   $('toneReset').disabled = !toned;
   $('toned').textContent = toned ? ' (actives)' : '';
   if (has) $('zoom').value = Math.log2(st.s / fillScale(CUT));
-  const ppi = has ? Math.round(25.4 / st.s) : Infinity;
+  const ppi = has ? Math.round(25.4 / st.s * (st.edit ? Math.min(1, st.edit.canvas.width / st.w) : 1)) : Infinity;
   const msg = ppi < MIN_PPI ? `Image agrandie à ${ppi} ppp : elle risque d'être floue à l'impression.` : '';
   if ($('ppi').textContent !== msg) $('ppi').textContent = msg;
   persist();
@@ -424,41 +565,249 @@ async function loadImage(file, key = newKey()) {
 async function openImage(file) {
   try {
     const img = await loadImage(file);
-    Object.assign(st, NEUTRAL, {img, w: img.naturalWidth, h: img.naturalHeight});
+    Object.assign(st, NEUTRAL, {img, edit: null, w: img.naturalWidth, h: img.naturalHeight});
+    forgetHistory();
     if (!editing) $('name').value = 'badge ' + file.name.replace(/\.[^.]+$/, '');
     setPicking(false);
     fill(CUT);
     view.focus();
   } catch (e) { toast(e.message); }
 }
-function setPicking(on) {
-  picking = on;
-  $('pick').setAttribute('aria-pressed', on);
-  view.classList.toggle('pick', on);
+/* picking = 'color' (couleur de fond), 'paintColor' (pinceau) ou false */
+function setPicking(target) {
+  picking = target;
+  $('pick').setAttribute('aria-pressed', target === 'color');
+  $('paintPick').setAttribute('aria-pressed', target === 'paintColor');
+  view.classList.toggle('pick', !!target);
 }
 function pickColor(e) {
   const [x, y] = pointMm(e);
   const ix = Math.floor((x - st.x) / st.s + st.w / 2), iy = Math.floor((y - st.y) / st.s + st.h / 2);
   if (ix < 0 || iy < 0 || ix >= st.w || iy >= st.h) return toast("Clique sur l'image pour prélever sa couleur.");
   const ctx = newCanvas(1).getContext('2d');
-  ctx.drawImage(tonedImage(), -ix, -iy, st.w, st.h);
+  // Fond : la couleur vue. Pinceau : la couleur avant luminosité et contraste, qui s'appliqueront aussi à la peinture.
+  ctx.drawImage(picking === 'color' ? tonedImage() : pixels(), -ix, -iy, st.w, st.h);
   const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
   if (a < 128) return toast("L'image est transparente à cet endroit.");
-  st.color = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
-  $('color').value = st.color;
+  $(picking).value = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+  if (picking === 'color') st.color = $('color').value;
   setPicking(false);
   refresh();
 }
 
+/* ---------- Retouches au pinceau, à la gomme et à la baguette ----------
+   st.edit.canvas est modifié sur place tant qu'il est à nous (owned) ; dès qu'un badge enregistré le cite,
+   la retouche suivante en fait une copie. Annulation : le rectangle modifié, avant chaque retouche. */
+const EDIT_MAX = 3000, HISTORY_MAX = 200e6;   // px de côté ; octets
+const HINTS = {
+  brush: "Peins sur l'image. Molette pour zoomer, bouton du milieu ou flèches pour déplacer.",
+  eraser: "Efface l'image : la couleur de fond apparaît.",
+  restore: "Fait revenir l'image d'origine là où tu passes.",
+  wand: "Clique sur une couleur de l'image pour l'effacer, par exemple un fond uni.",
+};
+const toolButtons = [...document.querySelectorAll('[data-tool]')];
+let tool = 'move', stroke = null, owned = null, undos = [], redos = [];
+
+function forgetHistory() { undos = []; redos = []; owned = null; stroke = null; }
+function setTool(name) {
+  tool = name;
+  for (const b of toolButtons) b.setAttribute('aria-pressed', b.dataset.tool === name);
+  for (const e of document.querySelectorAll('[data-for]')) e.hidden = !e.dataset.for.split(' ').includes(name);
+  $('toolOptions').hidden = name === 'move';
+  $('toolHint').textContent = HINTS[name] || '';
+  view.classList.toggle('paint', name !== 'move');
+  $('brushRing').hidden = true;
+  setPicking(false);
+}
+function ownEdit() {
+  if (owned && owned === st.edit) return;
+  const max = Math.max(st.w, st.h), svg = st.img.blob.type === 'image/svg+xml';
+  const k = svg ? EDIT_MAX / max : Math.min(1, EDIT_MAX / max), px = v => Math.max(1, Math.round(v * k));
+  const [w, h] = st.edit ? [st.edit.canvas.width, st.edit.canvas.height] : [px(st.w), px(st.h)];
+  st.edit = owned = {key: newKey(), canvas: canvasOf(w, h, pixels()), blob: null};
+}
+/* Point du badge (mm) → pixel de la copie retouchée */
+function toEdit([x, y]) {
+  const c = st.edit.canvas;
+  return [((x - st.x) / st.s / st.w + .5) * c.width, ((y - st.y) / st.s / st.h + .5) * c.height];
+}
+/* À appeler après toute modification du rectangle R de la copie */
+function touched(R) {
+  const src = st.edit.canvas;
+  if (tonedCache.src === src) {
+    // Filtre calculé sur un petit canvas : sur le grand, Chrome le recalcule partout
+    const part = canvasOf(R.w, R.h), ctx = part.getContext('2d'), out = tonedCache.canvas.getContext('2d');
+    ctx.filter = tonedCache.filter;
+    ctx.drawImage(src, R.x, R.y, R.w, R.h, 0, 0, R.w, R.h);
+    out.filter = 'none';
+    out.clearRect(R.x, R.y, R.w, R.h);
+    out.drawImage(part, R.x, R.y);
+  }
+}
+function remember(R, before) {
+  undos.push({R, before});
+  redos = [];
+  let size = undos.reduce((a, u) => a + u.before.data.length, 0);
+  while (undos.length > 1 && size > HISTORY_MAX) size -= undos.shift().before.data.length;
+  Object.assign(st.edit, {key: newKey(), blob: null});
+}
+const editCtx = () => st.edit.canvas.getContext('2d');
+const readRect = (ctx, R) => ctx.getImageData(R.x, R.y, R.w, R.h);
+function step(from, to) {
+  if (stroke || !from.length) return;
+  ownEdit();
+  const {R, before} = from.pop(), ctx = editCtx();
+  to.push({R, before: readRect(ctx, R)});
+  ctx.putImageData(before, R.x, R.y);
+  Object.assign(st.edit, {key: newKey(), blob: null});
+  touched(R);
+  refresh();
+}
+
+function startStroke(p) {
+  ownEdit();
+  const {width, height} = st.edit.canvas;
+  stroke = {base: canvasOf(width, height, st.edit.canvas), ink: canvasOf(width, height), last: null, R: null};
+  extendStroke(p);
+}
+function extendStroke(p) {
+  const {base, ink} = stroke, q = toEdit(p), from = stroke.last || q;
+  const r = Math.max(.5, $('size').value / 2 / st.s * ink.width / st.w), soft = $('soft').value / 100;
+  const ctx = ink.getContext('2d'), color = tool === 'brush' ? $('paintColor').value : '#000000';
+  if (!soft) {
+    ctx.strokeStyle = color; ctx.lineWidth = 2 * r; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(q[0] + .01, q[1]); ctx.stroke();
+  } else {
+    const g = ctx.createRadialGradient(0, 0, r * (1 - soft), 0, 0, r);
+    g.addColorStop(0, color); g.addColorStop(1, color + '00');
+    ctx.fillStyle = g;
+    const n = Math.max(1, Math.ceil(Math.hypot(q[0] - from[0], q[1] - from[1]) / Math.max(1, r * .15)));
+    for (let i = stroke.last ? 1 : n; i <= n; i++) {
+      ctx.setTransform(1, 0, 0, 1, from[0] + (q[0] - from[0]) * i / n, from[1] + (q[1] - from[1]) * i / n);
+      ctx.fillRect(-r, -r, 2 * r, 2 * r);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  stroke.last = q;
+  const x = Math.max(0, Math.floor(Math.min(q[0], from[0]) - r - 1)), y = Math.max(0, Math.floor(Math.min(q[1], from[1]) - r - 1));
+  const w = Math.min(ink.width, Math.ceil(Math.max(q[0], from[0]) + r + 1)) - x, h = Math.min(ink.height, Math.ceil(Math.max(q[1], from[1]) + r + 1)) - y;
+  if (w <= 0 || h <= 0) return;   // hors de l'image
+  const D = {x, y, w, h}, at = [x, y, w, h], out = editCtx();
+  out.save();
+  out.clearRect(...at);
+  out.drawImage(base, ...at, ...at);
+  out.globalAlpha = $('opacity').value / 100;
+  if (tool !== 'brush') out.globalCompositeOperation = 'destination-out';
+  out.drawImage(ink, ...at, ...at);
+  if (tool === 'restore') {   // à la place de ce qui vient d'être retiré, la même part de l'original
+    const part = canvasOf(w, h), pc = part.getContext('2d');
+    pc.drawImage(ink, ...at, 0, 0, w, h);
+    pc.globalCompositeOperation = 'source-in';
+    pc.drawImage(st.img, -x, -y, ink.width, ink.height);
+    out.globalCompositeOperation = 'lighter';
+    out.drawImage(part, x, y);
+  }
+  out.restore();
+  touched(D);
+  const R = stroke.R || D, x0 = Math.min(R.x, x), y0 = Math.min(R.y, y);
+  stroke.R = {x: x0, y: y0, w: Math.max(R.x + R.w, x + w) - x0, h: Math.max(R.y + R.h, y + h) - y0};
+  refresh();
+}
+function endStroke() {
+  if (stroke.R) remember(stroke.R, readRect(stroke.base.getContext('2d'), stroke.R));
+  stroke = null;
+  refresh();
+}
+
+/* Efface la zone de couleur proche du point cliqué ; le contour est adouci d'un pixel */
+function wand(p) {
+  ownEdit();
+  const {width: w, height: h} = st.edit.canvas, [x, y] = toEdit(p).map(Math.floor);
+  if (x < 0 || y < 0 || x >= w || y >= h) return toast("Clique sur l'image pour effacer une couleur.");
+  const ctx = editCtx(), img = ctx.getImageData(0, 0, w, h), d = img.data, seed = d.slice(4 * (y * w + x), 4 * (y * w + x) + 4);
+  if (seed[3] < 8) return toast('Cet endroit est déjà effacé.');
+  const max = $('tolerance').value * 2.55;
+  const gap = i => Math.max(Math.abs(d[4 * i] - seed[0]), Math.abs(d[4 * i + 1] - seed[1]), Math.abs(d[4 * i + 2] - seed[2]), Math.abs(d[4 * i + 3] - seed[3]));
+  const hit = new Uint8Array(w * h);
+  if ($('near').checked) {
+    const stack = new Int32Array(w * h);
+    let n = 0;
+    const visit = i => { if (!hit[i] && gap(i) <= max) { hit[i] = 1; stack[n++] = i; } };
+    visit(y * w + x);
+    while (n) {
+      const i = stack[--n], cx = i % w;
+      if (cx) visit(i - 1);
+      if (cx < w - 1) visit(i + 1);
+      if (i >= w) visit(i - w);
+      if (i < w * (h - 1)) visit(i + w);
+    }
+  } else for (let i = 0; i < hit.length; i++) hit[i] = d[4 * i + 3] && gap(i) <= max ? 1 : 0;
+
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let i = 0; i < hit.length; i++) {
+    const cx = i % w, cy = (i - cx) / w;
+    if (hit[i]) d[4 * i + 3] = 0;
+    else if (cx && hit[i - 1] || cx < w - 1 && hit[i + 1] || cy && hit[i - w] || cy < h - 1 && hit[i + w])
+      d[4 * i + 3] = Math.min(d[4 * i + 3], 255 * gap(i) / (2 * max + 1));
+    else continue;
+    if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+  }
+  const R = {x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1}, before = readRect(ctx, R);
+  ctx.putImageData(img, 0, 0, R.x, R.y, R.w, R.h);
+  remember(R, before);
+  touched(R);
+  refresh();
+}
+for (const b of toolButtons) b.onclick = () => setTool(b.dataset.tool);
+$('undo').onclick = () => step(undos, redos);
+$('redo').onclick = () => step(redos, undos);
+$('restoreAll').onclick = () => {
+  if (!st.edit) return;
+  ownEdit();
+  const {width: w, height: h} = st.edit.canvas, R = {x: 0, y: 0, w, h}, ctx = editCtx(), before = readRect(ctx, R);
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(st.img, 0, 0, w, h);
+  remember(R, before);
+  touched(R);
+  refresh();
+};
+$('paintPick').onclick = () => setPicking(picking === 'paintColor' ? false : 'paintColor');
+const UNITS = {size: ' mm', soft: ' %', opacity: ' %', tolerance: ' %'};
+for (const id in UNITS) ($(id).oninput = () => {
+  $(id).nextElementSibling.value = $(id).value.replace('.', ',') + UNITS[id];
+})();
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || help.open || $('edit').hidden || e.target.type === 'text') return;
+  const key = e.key.toLowerCase();
+  if (key === 'z') e.shiftKey ? step(redos, undos) : step(undos, redos);
+  else if (key === 'y') step(redos, undos);
+  else return;
+  e.preventDefault();
+});
+/* Cercle montrant la taille du pinceau */
+function showRing(e) {
+  const on = st.img && !picking && ['brush', 'eraser', 'restore'].includes(tool) && e.type !== 'pointerleave';
+  $('brushRing').hidden = !on;
+  if (!on) return;
+  const box = view.getBoundingClientRect(), d = $('size').value / VIEWS[viewing] * box.width;
+  Object.assign($('brushRing').style, {left: e.clientX - box.left + 'px', top: e.clientY - box.top + 'px', width: d + 'px', height: d + 'px'});
+}
+view.addEventListener('pointerleave', showRing);
+
 let last = null;
 view.addEventListener('pointerdown', e => {
-  if (!st.img || e.button) return;
-  if (picking) return pickColor(e);
-  last = pointMm(e);
+  if (!st.img || e.button > 1 || last || stroke) return;
+  if (!e.button && picking) return pickColor(e);
+  if (!e.button && tool === 'wand') return wand(pointMm(e));
   view.setPointerCapture(e.pointerId);
+  if (!e.button && tool !== 'move') return startStroke(pointMm(e));
+  last = pointMm(e);
   view.classList.add('drag');
 });
+view.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });   // pas de défilement auto
 view.addEventListener('pointermove', e => {
+  showRing(e);
+  if (stroke) return extendStroke(pointMm(e));
   if (!last) return;
   const p = pointMm(e);
   st.x += p[0] - last[0]; st.y += p[1] - last[1];
@@ -466,7 +815,11 @@ view.addEventListener('pointermove', e => {
   refresh();
 });
 for (const t of ['pointerup', 'pointercancel'])
-  view.addEventListener(t, () => { last = null; view.classList.remove('drag'); });
+  view.addEventListener(t, () => {
+    if (stroke) endStroke();
+    last = null;
+    view.classList.remove('drag');
+  });
 view.addEventListener('wheel', e => {
   if (!st.img) return;
   e.preventDefault();
@@ -503,12 +856,13 @@ $('viewCut').onclick = () => setView('cut');
 $('viewFinished').onclick = () => setView('finished');
 $('color').oninput = e => { st.color = e.target.value; refresh(); };
 for (const e of document.getElementsByName('ring')) e.onchange = () => { st.ring = e.value; refresh(); };
-$('pick').onclick = () => setPicking(!picking);
+$('pick').onclick = () => setPicking(picking === 'color' ? false : 'color');
 $('open').onchange = e => { if (e.target.files[0]) openImage(e.target.files[0]); e.target.value = ''; };
 
 /* ---------- Modification d'un badge de la planche ---------- */
 function load(source, name) {
   Object.assign(st, source);
+  forgetHistory();
   $('name').value = name;
   $('color').value = st.color;
   for (const e of document.getElementsByName('ring')) e.checked = e.value === st.ring;
@@ -574,6 +928,7 @@ async function save(target) {
   $('export').disabled = $('exportNew').disabled = true;
   try {
     const c = newCanvas(PNG_PX), source = {...st};
+    owned = null;   // le badge garde cette version de l'image retouchée
     drawBadge(mmContext(c, CUT));
     const clean = $('name').value.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
     const name = uniqueName(clean || 'badge', target);
@@ -618,7 +973,7 @@ async function addFiles(files) {
       if (Math.abs(w / h - 1) > .01)
         problems.push(`« ${f.name} » n'est pas carré : passe-le d'abord par « Créer un badge ».`);
       else await addItem(uniqueName(f.name.replace(/\.[^.]+$/, '')), img,
-        {...NEUTRAL, img, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
+        {...NEUTRAL, img, edit: null, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
     } catch (e) { problems.push(e.message); }
   }
   if (problems.length) toast(problems.join(' '));
@@ -749,6 +1104,12 @@ $('pdf').onclick = () => {
   } catch (e) { toast('Le PDF n\'a pas pu être créé : ' + e.message); }
 };
 
+/* ---------- Aide ---------- */
+const help = $('help');
+$('helpOpen').onclick = $('helpFirst').onclick = () => { help.showModal(); help.scrollTop = 0; };
+$('helpClose').onclick = () => help.close();
+help.onclick = e => { if (e.target === help) help.close(); };   // clic à côté
+
 /* ---------- Navigation, dépôt, collage ---------- */
 function show(sheet) {
   $('edit').hidden = sheet; $('sheet').hidden = !sheet;
@@ -759,6 +1120,7 @@ $('tabEdit').onclick = () => show(false);
 $('tabSheet').onclick = () => show(true);
 function receive(files) {
   if (!files.length || document.querySelector('main').inert) return;
+  help.close();
   const project = files.find(f => /\.badges$/i.test(f.name));
   if (project) return openProject(project);
   if ($('edit').hidden) addFiles(files); else openImage(files[0]);
@@ -782,7 +1144,8 @@ addEventListener('paste', e => {
 const OPTIONS = {grid: 'value', cut: 'checked', ruler: 'checked'};
 let db = null, rev = 0, lastSaved = '', saveTimer, writing = false;
 
-const plain = ({img, ...rest}) => ({...rest, img: img ? img.key : null});
+const plain = ({img, edit, ...rest}) => ({...rest, img: img ? img.key : null, edit: edit ? edit.key : null});
+const sources = () => [st, draft && draft.source, ...items.map(it => it.source)].filter(Boolean);
 function snapshot() {
   return {
     nextId,
@@ -793,26 +1156,49 @@ function snapshot() {
     options: Object.fromEntries(Object.entries(OPTIONS).map(([id, prop]) => [id, $(id)[prop]])),
   };
 }
-/* Fichiers cités par snapshot() : images d'origine (Blob) et JPEG des badges (octets), par clé */
+/* Met en PNG les images retouchées qui ne le sont pas encore ; faux si une retouche a eu lieu entre-temps */
+async function encodeEdits() {
+  for (const {edit} of sources()) if (edit && !edit.blob) {
+    const key = edit.key, blob = await toBlob(edit.canvas, 'image/png');
+    if (edit.key === key) edit.blob = blob;
+  }
+  return !stroke && sources().every(({edit}) => !edit || edit.blob);
+}
+/* Fichiers cités par snapshot() : images, d'origine et retouchées (Blob), et JPEG des badges (octets), par clé */
 function usedFiles() {
   const files = new Map(items.map(it => [it.print, it.bytes]));
-  for (const s of [st, draft && draft.source, ...items.map(it => it.source)])
-    if (s && s.img) files.set(s.img.key, s.img.blob);
+  for (const {img, edit} of sources()) {
+    if (img) files.set(img.key, img.blob);
+    if (edit) files.set(edit.key, edit.blob);
+  }
   return files;
 }
 /* Recharge un travail décrit par snapshot(). Tout est vérifié et décodé avant de remplacer quoi que ce soit. */
 async function bringBack(state, files) {
   const check = ok => { if (!ok) throw new Error('contenu invalide'); };
-  const images = new Map();
+  const images = new Map(), edits = new Map();
+  const loadEdit = async (key, w, h) => {
+    const img = await loadImage(files.get(key), key);
+    check(Math.abs(img.naturalWidth / img.naturalHeight / (w / h) - 1) < .1 || Math.min(img.naturalWidth, img.naturalHeight) < 10);
+    URL.revokeObjectURL(img.src);
+    return {key, blob: img.blob, canvas: canvasOf(img.naturalWidth, img.naturalHeight, img)};
+  };
   const source = async s => {
-    s = {...NEUTRAL, ...s};   // NEUTRAL : travaux d'avant les retouches
+    s = {...NEUTRAL, edit: null, ...s};   // valeurs par défaut : travaux d'avant les retouches
     check(['x', 'y', 's', 'w', 'h', ...Object.keys(NEUTRAL)].every(k => Number.isFinite(s[k])) && s.s > 0);
     check(/^#[0-9a-f]{6}$/i.test(s.color) && ['image', 'color', 'stretch'].includes(s.ring));
     if (s.img && !images.has(s.img)) {
       check(files.get(s.img) instanceof Blob);
       images.set(s.img, loadImage(files.get(s.img), s.img));
     }
-    return {...Object.fromEntries(Object.keys(st).map(k => [k, s[k]])), img: s.img ? await images.get(s.img) : null};
+    if (s.edit && !edits.has(s.edit)) {
+      check(s.img && files.get(s.edit) instanceof Blob);
+      edits.set(s.edit, loadEdit(s.edit, s.w, s.h));
+    }
+    return {
+      ...Object.fromEntries(Object.keys(st).map(k => [k, s[k]])),
+      img: s.img ? await images.get(s.img) : null, edit: s.edit ? await edits.get(s.edit) : null,
+    };
   };
   const list = await Promise.all(state.items.map(async ({id, name, on, qty, print, source: s}) => {
     const bytes = files.get(print);
@@ -840,24 +1226,25 @@ function persist() {
 async function saveNow() {
   clearTimeout(saveTimer);
   if (!db) return;
-  if (writing) return persist();
-  const state = snapshot(), json = JSON.stringify(state);
-  if (json !== lastSaved) {
-    writing = true;
-    try {
+  if (writing || stroke) return persist();
+  writing = true;
+  try {
+    if (!await encodeEdits()) return persist();
+    const state = snapshot(), json = JSON.stringify(state);
+    if (json !== lastSaved) {
       await write({...state, rev: rev + 1}, usedFiles());
       rev++;
       lastSaved = json;
       $('storage').textContent = '';
-    } catch (e) {
-      $('saved').textContent = '';
-      if (e.conflict) {
-        db = null;
-        $('storage').textContent = "Ton travail a été modifié dans un autre onglet. Recharge cette page pour le retrouver : ce que tu fais ici n'est plus enregistré.";
-      } else $('storage').textContent = "L'enregistrement automatique a échoué (espace disque ?). Garde tes PNG.";
-      return;
-    } finally { writing = false; }
-  }
+    }
+  } catch (e) {
+    $('saved').textContent = '';
+    if (e.conflict) {
+      db = null;
+      $('storage').textContent = "Ton travail a été modifié dans un autre onglet. Recharge cette page pour le retrouver : ce que tu fais ici n'est plus enregistré.";
+    } else $('storage').textContent = "L'enregistrement automatique a échoué (espace disque ?). Garde tes PNG.";
+    return;
+  } finally { writing = false; }
   if (JSON.stringify(snapshot()) === lastSaved) $('saved').textContent = 'Travail enregistré dans ce navigateur';
 }
 /* Une seule transaction : tout est écrit, ou rien. Refuse d'écraser le travail d'un autre onglet. */
@@ -897,7 +1284,7 @@ async function restore() {
 
 /* ---------- Fichier de sauvegarde (.badges) ----------
    JSON : {format, version, state: snapshot(), files: {clé: {type, data en base64}}} */
-const FORMAT = 'badge-toolkit', VERSION = 1;
+const FORMAT = 'badge-toolkit', VERSION = 2;   // 2 : images retouchées au pinceau
 const toBase64 = blob => new Promise((ok, ko) => {
   const reader = new FileReader();
   reader.onload = () => ok(reader.result.slice(reader.result.indexOf(',') + 1));
@@ -906,12 +1293,13 @@ const toBase64 = blob => new Promise((ok, ko) => {
 });
 $('saveFile').onclick = async () => {
   try {
-    const state = snapshot(), files = {};
+    await encodeEdits();
+    const state = snapshot(), files = {}, version = sources().some(s => s.edit) ? 2 : 1;
     for (const [key, f] of usedFiles())
       files[key] = f instanceof Blob ? {type: f.type, data: await toBase64(f)} : {data: await toBase64(new Blob([f]))};
     const day = new Date(), two = n => String(n).padStart(2, '0');
     const name = `planche ${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.badges`;
-    download(new Blob([JSON.stringify({format: FORMAT, version: VERSION, state, files})], {type: 'application/octet-stream'}), name);
+    download(new Blob([JSON.stringify({format: FORMAT, version, state, files})], {type: 'application/octet-stream'}), name);
     toast(`« ${name} » enregistré, avec ${state.items.length} badge${state.items.length > 1 ? 's' : ''}.`);
   } catch (e) { toast("La planche n'a pas pu être enregistrée : " + e.message); }
 };
@@ -942,6 +1330,7 @@ $('openFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''
 $('name').oninput = persist;
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
+setTool('move');
 refresh();
 renderSheet();
 restore().catch(e => {
