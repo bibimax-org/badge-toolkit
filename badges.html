@@ -52,6 +52,21 @@ input[type=text]{width:100%;font:inherit;padding:7px;border:1px solid #9aa6b0;bo
 select{font:inherit;padding:6px;border:1px solid #9aa6b0;border-radius:6px;background:#fff;color:var(--ink)}
 input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;border-radius:6px;background:#fff}
 .hint{color:var(--muted);font-size:13px;margin:0}
+#helpOpen{margin-left:auto;width:36px;height:36px;padding:0;border-radius:50%;font-weight:700;font-size:17px}
+.empty button{pointer-events:auto;margin-top:12px}
+#help{width:min(760px,94vw);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+#help::backdrop{background:#1d273099}
+#help .top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:12px 20px}
+#help .top h2{font-size:18px;margin:0}
+#help .text{padding:4px 20px 20px}
+#help h3{font-size:16px;margin:22px 0 6px}
+#help p{margin:6px 0}
+#help ol,#help ul{margin:6px 0;padding-left:22px}
+#help li{margin:4px 0}
+#help kbd{font:inherit;font-size:13px;border:1px solid #9aa6b0;border-radius:4px;padding:0 5px;background:var(--bg);white-space:nowrap}
+#help .circles{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+#help .circles svg{width:170px;flex:none}
+#help .circles div{flex:1 1 260px}
 #storage{padding:10px 20px;background:#fff3e0}
 #storage:empty{display:none}
 .warn{color:var(--warn);font-weight:600;margin:0}
@@ -84,6 +99,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <button id="tabSheet">2. Planche PDF <span id="count"></span></button>
   </nav>
   <span id="saved" class="hint"></span>
+  <button id="helpOpen" title="Aide" aria-label="Aide">?</button>
 </header>
 <p id="storage" class="warn" role="alert"></p>
 
@@ -92,7 +108,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
   <div class="stage">
     <div class="canvas">
       <canvas id="view" width="1120" height="1120" tabindex="0" role="img" aria-label="Aperçu du badge. Flèches pour déplacer l'image, plus et moins pour zoomer."></canvas>
-      <div class="empty" id="empty"><strong>Dépose une image ici</strong><span>ou colle-la avec Ctrl+V</span></div>
+      <div class="empty" id="empty"><strong>Dépose une image ici</strong><span>ou colle-la avec Ctrl+V</span><button id="helpFirst">Première fois ? Voir l'aide</button></div>
       <div id="brushRing" hidden></div>
     </div>
     <div class="row views" role="group" aria-label="Affichage">
@@ -210,6 +226,82 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
 </section>
 </main>
 <div id="toast" role="status"></div>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="top"><h2 id="helpTitle">Aide</h2><button id="helpClose" autofocus>Fermer</button></div>
+  <div class="text">
+    <p>Cette application prépare des badges ronds à partir de tes images, puis les range sur une feuille A4 à imprimer et à découper.</p>
+
+    <h3>En bref</h3>
+    <ol>
+      <li>Dans « Créer un badge », ouvre une image, dépose-la dans la page ou colle-la avec <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+      <li>Déplace-la et zoome jusqu'à ce que le sujet tienne dans le petit cercle.</li>
+      <li>Clique sur « Enregistrer le PNG et l'ajouter à la planche ». Recommence pour chaque badge.</li>
+      <li>Dans « Planche PDF », choisis le nombre d'exemplaires, puis « Créer le PDF ».</li>
+      <li>Imprime le PDF à 100 %, découpe les badges et monte-les avec ta presse.</li>
+    </ol>
+
+    <h3>Les deux cercles</h3>
+    <div class="circles">
+      <svg viewBox="0 0 48 48" role="img" aria-label="Petit cercle de 32 mm au centre du grand cercle de 44 mm">
+        <circle cx="24" cy="24" r="22" fill="#bfe0e5" stroke="#111" stroke-width=".3" stroke-dasharray="1 1"/>
+        <circle cx="24" cy="24" r="16" fill="#fff" stroke="#111" stroke-width=".3" stroke-dasharray="1 1"/>
+        <g text-anchor="middle" font-size="3" font-family="system-ui, sans-serif" fill="#1d2730">
+          <text x="24" y="23.5">32 mm</text><text x="24" y="27.5">face visible</text><text x="24" y="6.6">44 mm</text>
+        </g>
+      </svg>
+      <div>
+        <p><strong>32 mm</strong> : ce qu'on verra sur le badge fini. Garde l'important à l'intérieur.</p>
+        <p><strong>44 mm</strong> : le trait de découpe. La couronne entre les deux se replie derrière le badge.</p>
+        <p>Le bouton « Badge fini », sous l'image, montre le résultat une fois monté.</p>
+      </div>
+    </div>
+
+    <h3>Remplir la couronne</h3>
+    <ul>
+      <li><strong>L'image</strong> : elle continue jusqu'au bord. La couleur de fond remplit ce qui manque.</li>
+      <li><strong>Couleur de fond unie</strong> : une couronne d'une seule couleur, à prendre dans l'image avec la pipette.</li>
+      <li><strong>Bords étirés</strong> : les couleurs du bord de l'image sont prolongées vers l'extérieur. Pratique quand l'image est trop petite.</li>
+    </ul>
+
+    <h3>Retoucher l'image</h3>
+    <p>Les outils sont sous l'image. Ton image d'origine n'est jamais modifiée.</p>
+    <ul>
+      <li><strong>Déplacer</strong> : l'outil de départ, pour placer l'image.</li>
+      <li><strong>Pinceau</strong> : peint avec la couleur choisie.</li>
+      <li><strong>Gomme</strong> : efface l'image et laisse voir la couleur de fond.</li>
+      <li><strong>Restaurer</strong> : fait revenir l'image d'origine là où tu passes.</li>
+      <li><strong>Baguette</strong> : efface d'un clic une zone de même couleur, comme un fond blanc. Si elle en prend trop, annule et baisse la tolérance.</li>
+      <li><strong>Luminosité et couleurs</strong>, à droite : utile si tes impressions sortent trop sombres.</li>
+    </ul>
+
+    <h3>Préparer la planche</h3>
+    <ul>
+      <li>Clique sur un badge pour le modifier. Décoche-le pour ne pas l'imprimer, sans le perdre.</li>
+      <li>20 badges tiennent sur une feuille. Choisis 15 pour découper plus à l'aise, ou 24 si ton imprimante accepte des marges de 9 mm.</li>
+      <li>« Ajouter des PNG existants » reprend des badges déjà enregistrés.</li>
+    </ul>
+
+    <h3>Imprimer à la bonne taille</h3>
+    <p>Choisis « 100 % » ou « Taille réelle », jamais « Ajuster à la page ». Mesure ensuite la réglette dans la marge gauche : si elle ne fait pas 100 mm, les badges n'auront pas la bonne taille.</p>
+
+    <h3>Retrouver ton travail</h3>
+    <ul>
+      <li>Tout est gardé automatiquement dans ce navigateur, sur cet ordinateur. Tes images ne sont envoyées nulle part.</li>
+      <li>« Enregistrer la planche… » crée un fichier <code>.badges</code>, à rouvrir sur un autre ordinateur. C'est aussi ta copie de secours si les données du navigateur sont effacées.</li>
+    </ul>
+
+    <h3>Raccourcis</h3>
+    <ul>
+      <li>Molette, ou <kbd>+</kbd> et <kbd>-</kbd> : zoomer.</li>
+      <li>Flèches : déplacer l'image. Avec <kbd>Maj</kbd> : plus vite.</li>
+      <li>Bouton du milieu de la souris : déplacer l'image, même avec un pinceau.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> et <kbd>Ctrl</kbd>+<kbd>Y</kbd> : annuler et rétablir une retouche.</li>
+      <li><kbd>Échap</kbd> : quitter la pipette ou fermer cette aide.</li>
+    </ul>
+    <p class="hint">Les flèches et <kbd>+</kbd> <kbd>-</kbd> agissent quand l'image est sélectionnée : clique d'abord dessus.</p>
+  </div>
+</dialog>
 
 <script>
 'use strict';
@@ -685,7 +777,7 @@ for (const id in UNITS) ($(id).oninput = () => {
   $(id).nextElementSibling.value = $(id).value.replace('.', ',') + UNITS[id];
 })();
 document.addEventListener('keydown', e => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || $('edit').hidden || e.target.type === 'text') return;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || help.open || $('edit').hidden || e.target.type === 'text') return;
   const key = e.key.toLowerCase();
   if (key === 'z') e.shiftKey ? step(redos, undos) : step(undos, redos);
   else if (key === 'y') step(redos, undos);
@@ -1012,6 +1104,12 @@ $('pdf').onclick = () => {
   } catch (e) { toast('Le PDF n\'a pas pu être créé : ' + e.message); }
 };
 
+/* ---------- Aide ---------- */
+const help = $('help');
+$('helpOpen').onclick = $('helpFirst').onclick = () => { help.showModal(); help.scrollTop = 0; };
+$('helpClose').onclick = () => help.close();
+help.onclick = e => { if (e.target === help) help.close(); };   // clic à côté
+
 /* ---------- Navigation, dépôt, collage ---------- */
 function show(sheet) {
   $('edit').hidden = sheet; $('sheet').hidden = !sheet;
@@ -1022,6 +1120,7 @@ $('tabEdit').onclick = () => show(false);
 $('tabSheet').onclick = () => show(true);
 function receive(files) {
   if (!files.length || document.querySelector('main').inert) return;
+  help.close();
   const project = files.find(f => /\.badges$/i.test(f.name));
   if (project) return openProject(project);
   if ($('edit').hidden) addFiles(files); else openImage(files[0]);
