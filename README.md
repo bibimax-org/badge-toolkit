@@ -55,3 +55,7 @@ le site en quelques minutes, sans redémarrage. Pour revenir en arrière : `git 
 du commit de fusion sur `dev`, puis PR.
 
 Le serveur nginx et l'adresse sont décrits dans le dépôt du cluster, privé.
+
+## Licence
+
+[MIT](LICENSE). La bibliothèque jsPDF, incluse dans `badges.html`, garde ses propres mentions de licence.
