@@ -1,0 +1,10 @@
+#!/bin/sh
+# main = ce qui est en ligne : on n'y arrive que par une PR depuis dev.
+# Activation, une fois par clone : git config core.hooksPath .githooks
+while read -r _ _ ref _; do
+  if [ "$ref" = refs/heads/main ]; then
+    echo "Push direct sur main refusé : pousser sur dev, puis ouvrir une PR (gh pr create --base main)." >&2
+    echo "En cas d'urgence : git push --no-verify" >&2
+    exit 1
+  fi
+done

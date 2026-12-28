@@ -11,3 +11,4 @@ tests/
 .github/
 package*.json
 playwright.config.js
+.githooks/
