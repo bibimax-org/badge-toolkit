@@ -1,4 +1,4 @@
 apiVersion: v2
 name: badge-toolkit
 version: 1.0.0
-description: Page badges.html livrée en ConfigMap au serveur nginx de badge.k3s.bibimax.fr
+description: Page badges.html livrée en ConfigMap à un serveur nginx

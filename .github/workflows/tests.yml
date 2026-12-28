@@ -1,9 +1,9 @@
 name: Tests
 
+# Une seule fois par version : sur la PR, donc sur le résultat de la fusion
 on:
-  push:
-    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
