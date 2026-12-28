@@ -7,6 +7,8 @@ test('aide : ouverte par « ? » sur les deux onglets, fermée par le bouton, É
   await button.click();
   await expect(help).toBeVisible();
   await expect(help.getByRole('button', {name: 'Fermer'})).toBeFocused();
+  await expect(help).toContainText('Aurélien Loth');
+  await expect(help.getByRole('link', {name: 'code source sur GitHub'})).toHaveAttribute('href', 'https://github.com/bibimax-org/badge-toolkit');
   await help.getByRole('button', {name: 'Fermer'}).click();
   await expect(help).toBeHidden();
   await app.locator('#tabSheet').click();
