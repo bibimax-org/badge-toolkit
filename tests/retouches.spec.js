@@ -28,6 +28,23 @@ async function start(app, color = GREEN) {
   await setRange(app, 'soft', 0);
 }
 
+test('icônes des outils : nom accessible, infobulle au survol et au clavier', async ({app}) => {
+  await open(app, image('vert.png', 100, 100, GREEN));
+  const tip = b => b.evaluate(e => getComputedStyle(e, '::after').content);
+  for (const name of ['Déplacer', 'Pinceau', 'Gomme', 'Restaurer', 'Baguette', 'Annuler la retouche', 'Rétablir la retouche']) {
+    const button = app.getByRole('button', {name, exact: true});
+    const icon = await button.locator('svg').boundingBox();
+    expect(icon.width).toBeGreaterThan(15);
+    expect(await tip(button)).toBe('none');
+    await button.hover({force: true});   // force : annuler et rétablir sont grisés
+    expect(await tip(button)).toContain(name.split(' ')[0]);
+    await app.mouse.move(5, 5);
+  }
+  await app.locator('#viewFinished').focus();
+  await app.keyboard.press('Tab');
+  expect(await tip(app.locator('[data-tool=move]'))).toContain('Déplacer');
+});
+
 test('pinceau : peint à la bonne place et à la bonne taille, annuler et rétablir', async ({app}) => {
   await start(app);
   await expect(app.locator('#undo')).toBeDisabled();
