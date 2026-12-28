@@ -11,7 +11,8 @@ Tout tient dans `badges.html` : ni installation ni serveur, les images restent d
 1. Ouvrir, déposer ou coller une image, la placer et la zoomer.
 2. Choisir la couleur de fond, au besoin avec la couronne unie de 32 à 44 mm.
 3. Enregistrer le PNG (2079 px, 44 mm à 1200 ppp) : il s'ajoute à la planche.
-4. Choisir les badges et le nombre d'exemplaires, puis créer le PDF. L'imprimer à 100 %.
+4. Choisir les badges, le nombre d'exemplaires et la disposition (15, 20 ou 24 par feuille), puis créer le PDF.
+5. L'imprimer à 100 % et mesurer la réglette de la marge gauche : elle doit faire 100 mm.
 
 ## Développement
 

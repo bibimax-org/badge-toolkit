@@ -35,6 +35,7 @@ canvas#view.pick{cursor:crosshair}
 label.check{display:flex;gap:8px;align-items:flex-start}
 input[type=range]{width:100%;accent-color:var(--accent)}
 input[type=text]{width:100%;font:inherit;padding:7px;border:1px solid #9aa6b0;border-radius:6px}
+select{font:inherit;padding:6px;border:1px solid #9aa6b0;border-radius:6px;background:#fff;color:var(--ink)}
 input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;border-radius:6px;background:#fff}
 .hint{color:var(--muted);font-size:13px;margin:0}
 .warn{color:var(--warn);font-weight:600;margin:0}
@@ -110,6 +111,14 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     </div>
     <ul id="list"></ul>
     <p class="hint" id="listEmpty">Aucun badge pour l'instant. Crées-en un ou ajoute des PNG déjà enregistrés.</p>
+    <label>Badges par feuille
+      <select id="grid">
+        <option value="15">15 (espacés)</option>
+        <option value="20" selected>20</option>
+        <option value="24">24 (marges de 9 mm)</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="ruler" checked> <span>Réglette de 100 mm dans la marge, pour vérifier l'échelle</span></label>
     <label class="check"><input type="checkbox" id="cut" checked> <span>Trait de coupe gris à 44 mm</span></label>
     <p id="total" class="hint" role="status"></p>
     <button class="main" id="pdf">Créer le PDF</button>
@@ -126,8 +135,15 @@ const FACE = 32, CUT = 44, VIEW = 56;
 const PNG_PX = 2079;               // 44 mm à 1200 ppp
 const PDF_PX = 1040;               // 44 mm à 600 ppp
 const MIN_PPI = 200;
-const PAGE = {w: 210, h: 297, cols: 3, rows: 5, pitch: 52};
-const PER_PAGE = PAGE.cols * PAGE.rows;
+const PAGE = {w: 210, h: 297};
+/* Dispositions par nombre de badges ; dx, dy = distance entre les centres */
+const GRIDS = {
+  15: {cols: 3, rows: 5, dx: 52, dy: 52},
+  20: {cols: 4, rows: 5, dx: 48, dy: 50},
+  24: {cols: 4, rows: 6, dx: 47, dy: 47},
+};
+/* Réglette de contrôle : verticale, dans la marge gauche (11 mm au plus étroit) */
+const RULER = {x: 7, len: 100, text: 'Cette réglette doit mesurer 100 mm. Sinon, imprimer à 100 %.'};
 const $ = id => document.getElementById(id);
 const view = $('view');
 
@@ -379,15 +395,22 @@ async function addFiles(files) {
 }
 /* Liste des pages ; chaque page contient des {it, x, y}, x et y étant le centre du badge. */
 function layout() {
+  const g = GRIDS[$('grid').value], perPage = g.cols * g.rows;
   const all = items.filter(it => it.on).flatMap(it => Array(it.qty).fill(it)), pages = [];
   all.forEach((it, i) => {
-    const n = i % PER_PAGE;
+    const n = i % perPage;
     if (!n) pages.push([]);
     pages.at(-1).push({it,
-      x: PAGE.w / 2 + (n % PAGE.cols - (PAGE.cols - 1) / 2) * PAGE.pitch,
-      y: PAGE.h / 2 + (Math.floor(n / PAGE.cols) - (PAGE.rows - 1) / 2) * PAGE.pitch});
+      x: PAGE.w / 2 + (n % g.cols - (g.cols - 1) / 2) * g.dx,
+      y: PAGE.h / 2 + (Math.floor(n / g.cols) - (g.rows - 1) / 2) * g.dy});
   });
   return pages;
+}
+/* Segments [x1, y1, x2, y2] de la réglette : la ligne et une graduation par centimètre */
+function rulerLines() {
+  const {x, len} = RULER, y0 = (PAGE.h - len) / 2, lines = [[x, y0, x, y0 + len]];
+  for (let d = 0; d <= len; d += 10) lines.push([x, y0 + d, x + (d % len ? .6 : 3), y0 + d]);
+  return lines;
 }
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -442,26 +465,39 @@ function renderPages() {
       s.append(svg('image', {href: it.url, x: x - CUT / 2, y: y - CUT / 2, width: CUT, height: CUT}));
       if ($('cut').checked) s.append(svg('circle', {cx: x, cy: y, r: CUT / 2, fill: 'none', stroke: '#aaa', 'stroke-width': .3}));
     }
+    if ($('ruler').checked) {
+      for (const [x1, y1, x2, y2] of rulerLines()) s.append(svg('line', {x1, y1, x2, y2, stroke: '#000', 'stroke-width': .2}));
+      const label = svg('text', {transform: `translate(${RULER.x + 3} ${PAGE.h / 2}) rotate(-90)`, 'text-anchor': 'middle', 'font-size': 2.3, 'font-family': 'Helvetica, Arial, sans-serif'});
+      label.textContent = RULER.text;
+      s.append(label);
+    }
     return s;
   }));
 }
 function renderSheet() { renderList(); renderPages(); }
-$('cut').onchange = renderPages;
+for (const id of ['cut', 'ruler', 'grid']) $(id).onchange = renderPages;
 $('add').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('pdf').onclick = () => {
   try {
     const doc = new jspdf.jsPDF({unit: 'mm', format: 'a4', compress: true});
     doc.viewerPreferences({PrintScaling: 'None'});
-    doc.setDrawColor(170); doc.setLineWidth(.1);
     layout().forEach((page, i) => {
-      if (i) { doc.addPage(); doc.setDrawColor(170); doc.setLineWidth(.1); }
+      if (i) doc.addPage();
+      doc.setDrawColor(170); doc.setLineWidth(.1);
       for (const {it, x, y} of page) {
         doc.addImage(it.bytes, 'JPEG', x - CUT / 2, y - CUT / 2, CUT, CUT, 'badge' + it.id);
         if ($('cut').checked) doc.circle(x, y, CUT / 2, 'S');
       }
+      if ($('ruler').checked) {
+        doc.setDrawColor(0); doc.setLineWidth(.2);
+        for (const l of rulerLines()) doc.line(...l);
+        doc.setFontSize(6.5);
+        const w = doc.getTextWidth(RULER.text);
+        doc.text(RULER.text, RULER.x + 3, (PAGE.h + w) / 2, {angle: 90});
+      }
     });
     download(doc.output('blob'), 'planche badges.pdf');
-    toast('PDF créé. Imprime-le à 100 %.');
+    toast($('ruler').checked ? 'PDF créé. Imprime-le à 100 %, puis vérifie que la réglette mesure 100 mm.' : 'PDF créé. Imprime-le à 100 %.');
   } catch (e) { toast('Le PDF n\'a pas pu être créé : ' + e.message); }
 };
 
