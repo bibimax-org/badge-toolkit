@@ -159,6 +159,75 @@ test('liste : choix, exemplaires, ordre, retrait, PNG non carré refusé', async
   await expect(app.locator('#pdf')).toBeDisabled();
 });
 
+test('clic sur un badge de la planche : modifié et remplacé à sa place', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#fill32').click();
+  await app.locator('#color').fill('#ff0080');
+  await ring(app, 'color');
+  await save(app, '#export');
+  await open(app, image('brouillon.png', 300, 300, PINK));   // travail en cours, à retrouver ensuite
+  await ring(app, 'image');
+  await sheet(app, image('autre.png', 100, 100, PINK));
+  await expect(app.locator('#list .name')).toHaveText(['badge vert', 'autre']);   // chargement terminé
+  await app.locator('#list input[type=number]').first().fill('2');
+  await expect(app.locator('#total')).toHaveText('3 badges sur 1 page A4');
+
+  await app.locator('#pages .badge').nth(1).click();
+  await expect(app.locator('#edit')).toBeVisible();
+  await expect(app.locator('#editingName')).toHaveText('« badge vert »');
+  await expect(app.locator('#name')).toHaveValue('badge vert');
+  await expect(app.locator('#color')).toHaveValue('#ff0080');
+  await expect(app.locator('[name=ring][value=color]')).toBeChecked();
+  expect(+await app.locator('#zoom').inputValue()).toBeCloseTo(Math.log2(32 / 44), 1);
+
+  await app.locator('#color').fill('#0000ff');
+  const file = await save(app, '#export');
+  expect(file.name).toBe('badge vert.png');
+  const png = await readPng(app, file.path, [0, 18]);
+  near(png.at[0], [...GREEN, 255]); near(png.at[1], [0, 0, 255, 255]);
+  await expect(app.locator('#sheet')).toBeVisible();
+  await expect(app.locator('#list .name')).toHaveText(['badge vert', 'autre']);
+  await expect(app.locator('#total')).toHaveText('3 badges sur 1 page A4');
+
+  await app.locator('#tabEdit').click();
+  await expect(app.locator('#editing')).toBeHidden();
+  await expect(app.locator('#name')).toHaveValue('badge brouillon');
+  await expect(app.locator('[name=ring][value=image]')).toBeChecked();
+});
+
+test('modification : annuler, enregistrer comme nouveau, PNG importé, confirmation', async ({app}) => {
+  await sheet(app, image('un.png', 100, 100, GREEN), image('deux.png', 100, 100, PINK));
+  const names = app.locator('#list .name'), thumb = name => app.getByRole('button', {name: 'Modifier : ' + name, exact: true});
+  await thumb('un').click();
+  await app.locator('#color').fill('#0000ff');
+  await app.locator('#cancel').click();
+  await expect(app.locator('#sheet')).toBeVisible();
+  await thumb('un').click();
+  await expect(app.locator('#color')).toHaveValue('#ffffff');   // rien n'a été gardé
+  await app.locator('#name').fill('trois');
+  expect((await save(app, '#exportNew')).name).toBe('trois.png');
+  await expect(names).toHaveText(['un', 'deux', 'trois']);
+
+  // Changer de badge avec une modification en cours demande confirmation
+  await thumb('un').click();
+  await app.locator('#name').fill('perdu ?');
+  await app.locator('#tabSheet').click();
+  app.once('dialog', d => d.dismiss());
+  await thumb('deux').click();
+  await expect(app.locator('#sheet')).toBeVisible();
+  app.once('dialog', d => d.accept());
+  await thumb('deux').click();
+  await expect(app.locator('#name')).toHaveValue('deux');
+
+  // Retirer le badge en cours de modification referme l'édition
+  await app.locator('#tabSheet').click();
+  await app.getByRole('button', {name: 'Retirer de la liste : deux'}).click();
+  await expect(names).toHaveText(['un', 'trois']);
+  await app.locator('#tabEdit').click();
+  await expect(app.locator('#editing')).toBeHidden();
+  await expect(app.locator('#export')).toBeDisabled();
+});
+
 for (const [grid, margin] of [['15', 22.5], ['20', 26.5], ['24', 9]]) {
   test(`PDF : ${grid} badges de 44 mm par feuille, dans les marges, réglette de 100 mm`, async ({app}) => {
     await sheet(app, image('vert.png', 400, 400, GREEN));

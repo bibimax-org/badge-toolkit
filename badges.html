@@ -43,6 +43,11 @@ input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;bo
 #list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:48vh;overflow:auto}
 #list li{display:grid;grid-template-columns:auto 48px minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 4px 0 4px}
 #list img{width:48px;height:48px;border-radius:50%;border:1px solid var(--line)}
+.editing{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#dceef1;border-radius:6px;padding:8px 10px}
+.editing p{margin:0;overflow-wrap:anywhere;min-width:0}
+#list button.thumb{padding:0;border:0;border-radius:50%;background:none;line-height:0}
+#pages .badge{cursor:pointer}
+#pages .badge:hover circle.hover{stroke:var(--accent);stroke-width:1.2}
 #list .name{overflow-wrap:anywhere}
 #list .off{opacity:.5}
 #list .tools{display:flex;gap:4px;align-items:center;margin-top:4px}
@@ -72,6 +77,10 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <div class="empty" id="empty"><strong>Dépose une image ici</strong><span>ou colle-la avec Ctrl+V</span></div>
   </div>
   <div class="panel">
+    <div id="editing" class="editing" hidden>
+      <p>Modification de <strong id="editingName"></strong></p>
+      <button id="cancel">Annuler</button>
+    </div>
     <div>
       <label class="file">Ouvrir une image…<input type="file" id="open" accept="image/*"></label>
     </div>
@@ -105,6 +114,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <input type="text" id="name" maxlength="80">
     </div>
     <button class="main" id="export">Enregistrer le PNG et l'ajouter à la planche</button>
+    <button id="exportNew" hidden>Enregistrer comme nouveau badge</button>
     <p class="hint">Cercle de 32 mm : face visible. Cercle de 44 mm : découpe. Les cercles n'apparaissent pas dans le PNG.</p>
   </div>
 </section>
@@ -115,6 +125,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
     <div>
       <label class="file">Ajouter des PNG existants…<input type="file" id="add" accept="image/png" multiple></label>
     </div>
+    <p class="hint" id="editHint">Clique sur un badge, sur la planche ou dans la liste, pour le modifier.</p>
     <ul id="list"></ul>
     <p class="hint" id="listEmpty">Aucun badge pour l'instant. Crées-en un ou ajoute des PNG déjà enregistrés.</p>
     <label>Badges par feuille
@@ -157,6 +168,8 @@ const view = $('view');
 /* ring = contenu de la couronne : 'image', 'color' (unie) ou 'stretch' (bords étirés) */
 const st = {img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
 let items = [], nextId = 1, picking = false;
+/* editing = badge de la planche en cours de modification ; draft = travail mis de côté pendant ce temps */
+let editing = null, draft = null;
 
 let toastTimer;
 function toast(msg) {
@@ -279,6 +292,7 @@ function refresh() {
   const has = !!st.img;
   $('empty').hidden = has;
   for (const id of ['zoom', 'center', 'fill32', 'fill44', 'pick', 'export']) $(id).disabled = !has;
+  $('exportNew').disabled = !has;
   if (has) $('zoom').value = Math.log2(st.s / fillScale(CUT));
   const ppi = has ? Math.round(25.4 / st.s) : Infinity;
   const msg = ppi < MIN_PPI ? `Image agrandie à ${ppi} ppp : elle risque d'être floue à l'impression.` : '';
@@ -319,9 +333,8 @@ async function loadImage(file) {
 async function openImage(file) {
   try {
     const img = await loadImage(file);
-    if (st.img) URL.revokeObjectURL(st.img.src);
     Object.assign(st, {img, w: img.naturalWidth, h: img.naturalHeight});
-    $('name').value = 'badge ' + file.name.replace(/\.[^.]+$/, '');
+    if (!editing) $('name').value = 'badge ' + file.name.replace(/\.[^.]+$/, '');
     setPicking(false);
     fill(CUT);
     view.focus();
@@ -392,6 +405,38 @@ for (const e of document.getElementsByName('ring')) e.onchange = () => { st.ring
 $('pick').onclick = () => setPicking(!picking);
 $('open').onchange = e => { if (e.target.files[0]) openImage(e.target.files[0]); e.target.value = ''; };
 
+/* ---------- Modification d'un badge de la planche ---------- */
+function load(source, name) {
+  Object.assign(st, source);
+  $('name').value = name;
+  $('color').value = st.color;
+  for (const e of document.getElementsByName('ring')) e.checked = e.value === st.ring;
+  $('editing').hidden = $('exportNew').hidden = !editing;
+  $('editingName').textContent = editing ? `« ${editing.name} »` : '';
+  $('export').textContent = editing ? 'Enregistrer les modifications' : "Enregistrer le PNG et l'ajouter à la planche";
+  setPicking(false);
+  refresh();
+}
+function changed() {
+  return $('name').value !== editing.name || Object.keys(st).some(k => st[k] !== editing.source[k]);
+}
+function edit(it) {
+  if (editing !== it) {
+    if (editing && changed() && !confirm(`Abandonner les modifications de « ${editing.name} » ?`)) return;
+    if (!editing) draft = {source: {...st}, name: $('name').value};
+    editing = it;
+    load(it.source, it.name);
+  }
+  show(false);
+  view.focus();
+}
+function stopEditing() {
+  editing = null;
+  load(draft.source, draft.name);
+  draft = null;
+}
+$('cancel').onclick = () => { stopEditing(); show(true); };
+
 /* ---------- Export PNG ---------- */
 const toBlob = (c, type, q) => new Promise((ok, ko) =>
   c.toBlob(b => b ? ok(b) : ko(new Error("Le navigateur n'a pas pu créer l'image.")), type, q));
@@ -418,48 +463,61 @@ function download(blob, name) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-function uniqueName(name) {
+function uniqueName(name, except) {
   let n = name, i = 2;
-  while (items.some(it => it.name.toLowerCase() === n.toLowerCase())) n = `${name} ${i++}`;
+  while (items.some(it => it !== except && it.name.toLowerCase() === n.toLowerCase())) n = `${name} ${i++}`;
   return n;
 }
-$('export').onclick = async () => {
-  $('export').disabled = true;
+/* target = badge à remplacer, ou null pour en ajouter un */
+async function save(target) {
+  $('export').disabled = $('exportNew').disabled = true;
   try {
-    const c = newCanvas(PNG_PX);
+    const c = newCanvas(PNG_PX), source = {...st};
     drawBadge(mmContext(c, CUT));
     const clean = $('name').value.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
-    const name = uniqueName(clean || 'badge');
+    const name = uniqueName(clean || 'badge', target);
     const blob = await withDpi(await toBlob(c, 'image/png'), 1200);
-    await addItem(name, c);
+    if (target) {
+      const old = target.url;
+      Object.assign(target, {name, source}, await printable(c));
+      URL.revokeObjectURL(old);
+      renderSheet();
+    } else await addItem(name, c, source);
     download(blob, name + '.png');
-    toast(`« ${name}.png » enregistré et ajouté à la planche.`);
+    toast(target ? `« ${name}.png » enregistré, planche mise à jour.` : `« ${name}.png » enregistré et ajouté à la planche.`);
+    if (editing) { stopEditing(); show(true); }
   } catch (e) { toast(e.message); }
   refresh();
-};
+}
+$('export').onclick = () => save(editing);
+$('exportNew').onclick = () => save(null);
 
 /* ---------- Planche ---------- */
-/* Garde chaque badge en JPEG 600 ppp sur fond blanc, prêt pour le PDF. */
-async function addItem(name, source) {
+/* Badge en JPEG 600 ppp sur fond blanc, prêt pour le PDF. */
+async function printable(picture) {
   const c = newCanvas(PDF_PX), ctx = c.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, PDF_PX, PDF_PX);
   ctx.beginPath(); ctx.arc(PDF_PX / 2, PDF_PX / 2, PDF_PX / 2, 0, 2 * Math.PI); ctx.clip();
-  ctx.drawImage(source, 0, 0, PDF_PX, PDF_PX);
+  ctx.drawImage(picture, 0, 0, PDF_PX, PDF_PX);
   const jpeg = await toBlob(c, 'image/jpeg', .95);
-  items.push({id: nextId++, name, url: URL.createObjectURL(jpeg), bytes: new Uint8Array(await jpeg.arrayBuffer()), on: true, qty: 1});
+  return {url: URL.createObjectURL(jpeg), bytes: new Uint8Array(await jpeg.arrayBuffer())};
+}
+/* source = état de l'éditeur (image d'origine et réglages), pour pouvoir rouvrir le badge */
+async function addItem(name, picture, source) {
+  items.push({id: nextId++, name, source, ...await printable(picture), on: true, qty: 1});
   renderSheet();
 }
 async function addFiles(files) {
   const problems = [];
   for (const f of files) {
     try {
-      const img = await loadImage(f);
-      if (Math.abs(img.naturalWidth / img.naturalHeight - 1) > .01)
+      const img = await loadImage(f), w = img.naturalWidth, h = img.naturalHeight;
+      if (Math.abs(w / h - 1) > .01)
         problems.push(`« ${f.name} » n'est pas carré : passe-le d'abord par « Créer un badge ».`);
-      else await addItem(uniqueName(f.name.replace(/\.[^.]+$/, '')), img);
-      URL.revokeObjectURL(img.src);
+      else await addItem(uniqueName(f.name.replace(/\.[^.]+$/, '')), img,
+        {img, w, h, x: 0, y: 0, s: CUT / Math.min(w, h), color: '#ffffff', ring: 'image'});
     } catch (e) { problems.push(e.message); }
   }
   if (problems.length) toast(problems.join(' '));
@@ -509,12 +567,14 @@ function renderList() {
     on.setAttribute('aria-label', `Garder ${it.name}`);
     const qty = el('input', {type: 'number', min: 1, max: 99, value: it.qty});
     qty.setAttribute('aria-label', `Exemplaires de ${it.name}`);
-    const li = el('li', {className: it.on ? '' : 'off'}, on, el('img', {src: it.url, alt: ''}),
+    const thumb = el('button', {className: 'thumb', title: 'Modifier', onclick: () => edit(it)}, el('img', {src: it.url, alt: ''}));
+    thumb.setAttribute('aria-label', `Modifier : ${it.name}`);
+    const li = el('li', {className: it.on ? '' : 'off'}, on, thumb,
       el('div', {}, el('div', {className: 'name', textContent: it.name}),
         el('div', {className: 'tools'}, '×', qty,
           btn('up', '↑', 'Monter', i === 0, move(-1)),
           btn('down', '↓', 'Descendre', i === items.length - 1, move(1)),
-          btn('del', '✕', 'Retirer de la liste', false, () => { items.splice(i, 1); URL.revokeObjectURL(it.url); }))));
+          btn('del', '✕', 'Retirer de la liste', false, () => { items.splice(i, 1); URL.revokeObjectURL(it.url); if (editing === it) stopEditing(); }))));
     on.onchange = () => { it.on = on.checked; li.className = it.on ? '' : 'off'; renderPages(); };
     qty.oninput = () => {
       const n = Math.floor(+qty.value);
@@ -524,6 +584,7 @@ function renderList() {
     return li;
   }));
   $('listEmpty').hidden = items.length > 0;
+  $('editHint').hidden = !items.length;
 }
 function renderPages() {
   const pages = layout(), n = pages.reduce((a, p) => a + p.length, 0);
@@ -533,8 +594,13 @@ function renderPages() {
   $('pages').replaceChildren(...(pages.length ? pages : [[]]).map((p, i) => {
     const s = svg('svg', {viewBox: `0 0 ${PAGE.w} ${PAGE.h}`, role: 'img', 'aria-label': `Page ${i + 1}, ${p.length} badges`});
     for (const {it, x, y} of p) {
-      s.append(svg('image', {href: it.url, x: x - CUT / 2, y: y - CUT / 2, width: CUT, height: CUT}));
-      if ($('cut').checked) s.append(svg('circle', {cx: x, cy: y, r: CUT / 2, fill: 'none', stroke: '#aaa', 'stroke-width': .3}));
+      const g = svg('g', {class: 'badge'}), tip = svg('title', {});
+      tip.textContent = `Modifier « ${it.name} »`;
+      g.append(tip, svg('image', {href: it.url, x: x - CUT / 2, y: y - CUT / 2, width: CUT, height: CUT}));
+      if ($('cut').checked) g.append(svg('circle', {cx: x, cy: y, r: CUT / 2, fill: 'none', stroke: '#aaa', 'stroke-width': .3}));
+      g.append(svg('circle', {class: 'hover', cx: x, cy: y, r: CUT / 2, fill: 'none'}));
+      g.onclick = () => edit(it);   // au clavier : même action sur la vignette de la liste
+      s.append(g);
     }
     if ($('ruler').checked) {
       for (const [x1, y1, x2, y2] of rulerLines()) s.append(svg('line', {x1, y1, x2, y2, stroke: '#000', 'stroke-width': .2}));

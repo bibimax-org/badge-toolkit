@@ -13,6 +13,7 @@ Tout tient dans `badges.html` : ni installation ni serveur, les images restent d
    de l'image étirés vers l'extérieur.
 3. Enregistrer le PNG (2079 px, 44 mm à 1200 ppp) : il s'ajoute à la planche.
 4. Choisir les badges, le nombre d'exemplaires et la disposition (15, 20 ou 24 par feuille), puis créer le PDF.
+   Cliquer sur un badge de la planche le rouvre dans l'éditeur pour le modifier.
 5. L'imprimer à 100 % et mesurer la réglette de la marge gauche : elle doit faire 100 mm.
 
 ## Développement
