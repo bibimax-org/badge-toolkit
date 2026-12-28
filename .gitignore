@@ -1,0 +1,5 @@
+# Images personnelles, badges exportés et planches : jamais versionnés
+*.png
+*.jpg
+*.jpeg
+*.pdf
