@@ -1,6 +1,7 @@
 {
   "name": "badge-toolkit",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "test": "playwright test"
   },
