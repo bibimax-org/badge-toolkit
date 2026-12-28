@@ -2,21 +2,23 @@
 
 **[Utiliser l'application en ligne](https://bibimax-org.github.io/badge-toolkit/)**
 
-Création de badges ronds (face visible de 32 mm, découpe à 44 mm) et de planches A4 à imprimer.
+Création de badges ronds de 25 à 75 mm et de planches A4 à imprimer, tailles mélangées ou non.
 Tout tient dans `badges.html` : ni installation ni serveur, les images restent dans le navigateur.
 
 Pour l'utiliser sans connexion, télécharger `badges.html` et l'ouvrir dans Chrome, Edge ou Firefox (Linux ou Windows).
 
 ## Utilisation
 
-1. Ouvrir, déposer ou coller une image, la placer, la zoomer et la tourner. Ajouter du texte au besoin, droit ou en arc ;
+1. Choisir la taille du badge et vérifier la découpe : c'est le diamètre de l'emporte-pièce, qui varie d'une presse à
+   l'autre. Ouvrir, déposer ou coller une image, la placer, la zoomer et la tourner. Ajouter du texte au besoin, droit ou en arc ;
    un texte sur fond uni suffit, sans image.
-2. Choisir la couleur de fond et le contenu de la couronne de 32 à 44 mm : l'image, la couleur unie, ou les bords
+2. Choisir la couleur de fond et le contenu de la couronne, entre la face visible et la découpe : l'image, la couleur unie, ou les bords
    de l'image étirés vers l'extérieur.
    Au besoin, retoucher l'image (pinceau, gomme, baguette magique, luminosité, contraste, saturation) : l'originale
    est conservée. Vérifier la face visible avec « Badge fini ».
-3. Enregistrer le PNG (2079 px, 44 mm à 1200 ppp) : il s'ajoute à la planche.
-4. Choisir les badges, le nombre d'exemplaires et la disposition (15, 20 ou 24 par feuille), puis créer le PDF.
+3. Enregistrer le PNG (taille de la découpe, à 1200 ppp) : il s'ajoute à la planche.
+4. Choisir les badges, le nombre d'exemplaires et l'espace entre les badges, puis créer le PDF. Les badges sont
+   en rangées droites, ou en quinconce si cela économise une feuille.
    Cliquer sur un badge de la planche le rouvre dans l'éditeur pour le modifier.
 5. L'imprimer à 100 % et mesurer la réglette de la marge gauche : elle doit faire 100 mm.
 
