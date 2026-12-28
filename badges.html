@@ -12,7 +12,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
 h1{font-size:18px;margin:0}
-h2{font-size:15px;margin:0 0 8px}
+h2,legend{font-size:15px;font-weight:700;margin:0 0 8px;padding:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
 nav{display:flex;gap:6px}
 button,.file{font:inherit;color:var(--ink);background:#fff;border:1px solid #9aa6b0;border-radius:6px;padding:7px 12px;cursor:pointer}
 button:hover,.file:hover{border-color:var(--accent)}
@@ -27,7 +28,7 @@ button[aria-pressed=true],nav button[aria-current=page]{background:#dceef1;borde
 #sheet{grid-template-columns:minmax(0,1fr) 380px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.stage{position:relative;width:100%;max-width:min(660px,calc(100vh - 110px));min-width:260px;margin:auto}
+.stage{position:relative;width:100%;max-width:min(660px,calc(100vh - 110px));min-width:260px;margin:0 auto}
 canvas#view{display:block;width:100%;aspect-ratio:1;background:#d5dbe0;border-radius:8px;touch-action:none;cursor:grab}
 canvas#view.drag{cursor:grabbing}
 canvas#view.pick{cursor:crosshair}
@@ -92,8 +93,13 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
         <button id="pick" aria-pressed="false">Pipette sur l'image</button>
       </div>
       <p class="hint">Visible là où l'image ne couvre pas le badge.</p>
-      <label class="check"><input type="checkbox" id="crown"> <span>Couronne unie : la couleur recouvre toute la zone de 32 à 44 mm</span></label>
     </div>
+    <fieldset>
+      <legend>Couronne, de 32 à 44 mm</legend>
+      <label class="check"><input type="radio" name="ring" value="image" checked> <span>L'image, complétée par la couleur de fond</span></label>
+      <label class="check"><input type="radio" name="ring" value="color"> <span>Couleur de fond unie</span></label>
+      <label class="check"><input type="radio" name="ring" value="stretch"> <span>Bords de l'image étirés vers l'extérieur</span></label>
+    </fieldset>
     <div>
       <h2><label for="name">Nom du badge</label></h2>
       <input type="text" id="name" maxlength="80">
@@ -148,7 +154,8 @@ const $ = id => document.getElementById(id);
 const view = $('view');
 
 /* s = mm par pixel de l'image ; x, y = centre de l'image par rapport au centre du badge */
-const st = {img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', crown: false};
+/* ring = contenu de la couronne : 'image', 'color' (unie) ou 'stretch' (bords étirés) */
+const st = {img: null, w: 0, h: 0, x: 0, y: 0, s: 1, color: '#ffffff', ring: 'image'};
 let items = [], nextId = 1, picking = false;
 
 let toastTimer;
@@ -174,14 +181,78 @@ function drawBadge(ctx) {
   disc(ctx, CUT); ctx.clip();
   ctx.fillStyle = st.color;
   ctx.fillRect(-CUT, -CUT, 2 * CUT, 2 * CUT);
-  drawImg(ctx);
-  if (st.crown) {
-    ctx.beginPath();
-    ctx.rect(-CUT, -CUT, 2 * CUT, 2 * CUT);
-    ctx.arc(0, 0, FACE / 2, 0, 2 * Math.PI);
-    ctx.fill('evenodd');
+  if (st.ring === 'stretch' && st.img) {
+    ctx.drawImage(stretchedRing(ctx.canvas === view ? 440 : PNG_PX), -CUT / 2, -CUT / 2, CUT, CUT);
   }
+  if (st.ring !== 'image') { disc(ctx, FACE); ctx.clip(); }
+  drawImg(ctx);
   ctx.restore();
+}
+
+/* Couronne étirée : chaque rayon prolonge la couleur du bord de l'image (au plus loin, le cercle de
+   32 mm), avec un flou angulaire croissant vers l'extérieur. Rend un carré de 44 mm, vide au centre. */
+const ANGLES = 2048, BLURS = 12, BLUR_MAX = ANGLES * 5 / 360;
+const samplers = {};
+function stretchedRing(px) {
+  const n = px < PNG_PX ? 512 : 1024, R = FACE / 2;   // aperçu allégé, pour rester fluide au déplacement
+  if (!samplers[n]) (samplers[n] = newCanvas(n)).getContext('2d', {willReadFrequently: true});
+  const src = mmContext(samplers[n], CUT);
+  src.fillStyle = st.color;
+  src.fillRect(-CUT, -CUT, 2 * CUT, 2 * CUT);
+  drawImg(src);
+  const from = src.getImageData(0, 0, n, n).data;
+
+  /* Départ de chaque rayon : le bord de l'image s'il est avant le cercle de 32 mm */
+  const w = st.w * st.s / 2, h = st.h * st.s / 2;
+  const inside = Math.abs(st.x) < w && Math.abs(st.y) < h;
+  const start = new Float32Array(ANGLES), levels = [new Float32Array(ANGLES * 3)];
+  for (let a = 0; a < ANGLES; a++) {
+    const c = Math.cos(a / ANGLES * 2 * Math.PI), s = Math.sin(a / ANGLES * 2 * Math.PI);
+    const edge = Math.min((Math.sign(c) * w + st.x) / c || Infinity, (Math.sign(s) * h + st.y) / s || Infinity);
+    start[a] = inside ? Math.min(R, edge) : R;
+    for (let k = 0; k < 5; k++) {   // moyenne sur 0,5 mm, un peu en retrait du bord
+      const d = Math.max(0, start[a] - .1 - k * .1);
+      const i = 4 * (Math.floor((d * s / CUT + .5) * n) * n + Math.floor((d * c / CUT + .5) * n));
+      for (let v = 0; v < 3; v++) levels[0][a * 3 + v] += from[i + v] / 5;
+    }
+  }
+  for (let b = 1; b <= BLURS; b++) {
+    const half = Math.max(1, Math.round(BLUR_MAX * b / BLURS));
+    levels.push(blurAngles(blurAngles(levels[0], half), half));
+  }
+
+  const out = newCanvas(px), ctx = out.getContext('2d'), img = ctx.createImageData(px, px), data = img.data;
+  for (let y = 0, i = 0; y < px; y++) for (let x = 0; x < px; x++, i += 4) {
+    const dx = ((x + .5) / px - .5) * CUT, dy = ((y + .5) / px - .5) * CUT, d = Math.hypot(dx, dy);
+    if (d > CUT / 2 + .1) continue;
+    const angle = (Math.atan2(dy, dx) / (2 * Math.PI) + 1) * ANGLES;
+    const a0 = Math.floor(angle) % ANGLES, a1 = (a0 + 1) % ANGLES, fa = angle % 1;
+    if (d < start[a0] - .2) continue;   // l'image, dessinée ensuite, recouvre ce raccord
+    const blur = Math.min(1, Math.max(0, (d - start[a0]) / (CUT / 2 - R))) * BLURS;
+    const b0 = Math.min(BLURS - 1, Math.floor(blur)), fb = blur - b0, near = levels[b0], far = levels[b0 + 1];
+    for (let v = 0; v < 3; v++) {
+      const p = near[a0 * 3 + v] * (1 - fa) + near[a1 * 3 + v] * fa;
+      const q = far[a0 * 3 + v] * (1 - fa) + far[a1 * 3 + v] * fa;
+      data[i + v] = p + (q - p) * fb;
+    }
+    data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return out;
+}
+/* Moyenne glissante circulaire sur 2 × half + 1 angles */
+function blurAngles(src, half) {
+  const out = new Float32Array(src.length), size = 2 * half + 1;
+  for (let v = 0; v < 3; v++) {
+    const at = a => src[((a + ANGLES) % ANGLES) * 3 + v];
+    let sum = 0;
+    for (let a = -half; a <= half; a++) sum += at(a);
+    for (let a = 0; a < ANGLES; a++) {
+      out[a * 3 + v] = sum / size;
+      sum += at(a + half + 1) - at(a - half);
+    }
+  }
+  return out;
 }
 function mmContext(canvas, mm) {
   const ctx = canvas.getContext('2d'), k = canvas.width / mm;
@@ -317,7 +388,7 @@ $('center').onclick = () => { st.x = st.y = 0; refresh(); };
 $('fill32').onclick = () => fill(FACE);
 $('fill44').onclick = () => fill(CUT);
 $('color').oninput = e => { st.color = e.target.value; refresh(); };
-$('crown').onchange = e => { st.crown = e.target.checked; refresh(); };
+for (const e of document.getElementsByName('ring')) e.onchange = () => { st.ring = e.value; refresh(); };
 $('pick').onclick = () => setPicking(!picking);
 $('open').onchange = e => { if (e.target.files[0]) openImage(e.target.files[0]); e.target.value = ''; };
 

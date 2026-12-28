@@ -20,6 +20,7 @@ async function open(app, file) {
   await app.locator('#open').setInputFiles(file);
   await expect(app.locator('#name')).toHaveValue('badge ' + file.name.replace(/\.[^.]+$/, ''));
 }
+const ring = (app, value) => app.locator(`[name=ring][value=${value}]`).check();
 async function save(app, button) {
   const wait = app.waitForEvent('download');
   await app.locator(button).click();
@@ -61,10 +62,31 @@ test('couleur de fond autour d\'une image réduite à 32 mm', async ({app}) => {
 test('couronne unie de 32 à 44 mm par-dessus l\'image', async ({app}) => {
   await open(app, image('vert.png', 600, 600, GREEN));
   await app.locator('#color').fill('#ff0080');
-  await app.locator('#crown').check();
+  await ring(app, 'color');
   const png = await readPng(app, (await save(app, '#export')).path, [15.8, 16.2, 21.8]);
   near(png.at[0], [...GREEN, 255]);
   near(png.at[1], [...PINK, 255]); near(png.at[2], [...PINK, 255]);
+});
+
+test('bords étirés : la couronne reprend la couleur au bord des 32 mm, dans chaque direction', async ({app}) => {
+  // 600 px = 44 mm. À gauche vert, à droite rose ; bleu au-delà de 16,3 mm : doit disparaître.
+  const BLUE = [0, 0, 255];
+  await open(app, image('deux.png', 600, 600, (x, y) =>
+    Math.hypot(x - 300, y - 300) * 44 / 600 > 16.3 ? BLUE : x < 300 ? GREEN : PINK));
+  await ring(app, 'stretch');
+  const png = await readPng(app, (await save(app, '#export')).path, [-21.8, -18, -16.1, -15, 15, 16.1, 18, 21.8]);
+  for (const p of png.at.slice(0, 4)) near(p, [...GREEN, 255]);
+  for (const p of png.at.slice(4)) near(p, [...PINK, 255]);
+  expect(png.corner[3]).toBe(0);
+});
+
+test('bords étirés : une image plus petite que 32 mm est prolongée depuis son bord', async ({app}) => {
+  await open(app, image('vert.png', 600, 600, GREEN));
+  await app.locator('#color').fill('#ff0080');
+  await app.locator('#zoom').fill('-1');   // 22 mm de côté
+  await ring(app, 'stretch');
+  const png = await readPng(app, (await save(app, '#export')).path, [0, 10.9, 11.1, 14, 16, 21.8]);
+  for (const p of png.at) near(p, [...GREEN, 255]);
 });
 
 test('déplacement à la souris et au clavier, puis recentrage', async ({app}) => {
