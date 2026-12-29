@@ -10,6 +10,7 @@ on ajoute un texte, et on obtient un PDF à la bonne taille, prêt à imprimer.
 - **Image** : placer, zoomer, tourner, retoucher (pinceau, gomme, baguette magique, luminosité, couleurs).
 - **Texte** : droit ou en arc de cercle, déplaçable à la souris, avec 12 polices intégrées.
 - **Impression** : planche PDF A4, tailles mélangées sur la même feuille pour économiser le papier, ou PNG à 1200 ppp.
+- **Tablette** : pincer pour zoomer, stylet, et envoi du PDF par mail avec le menu de partage de l'appareil.
 - **Vie privée** : les images restent dans le navigateur, rien n'est envoyé.
 - **Hors connexion** : tout tient dans un fichier, `badges.html`, à télécharger et à ouvrir dans Chrome, Edge ou Firefox
   (Linux ou Windows).
