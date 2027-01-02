@@ -1,5 +1,6 @@
 # Images personnelles, badges exportés et planches : jamais versionnés
 *.png
+!/partage.png
 *.jpg
 *.jpeg
 *.pdf

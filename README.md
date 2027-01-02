@@ -87,6 +87,14 @@ du commit de fusion sur `dev`, puis PR.
 
 Le serveur nginx et l'adresse sont décrits dans le dépôt du cluster, privé.
 
+### Référencement
+
+Google lit le `<head>` de `badges.html` : titre, description, `canonical`, balise de validation de la Search
+Console (`google-site-verification`, à garder sinon la propriété est perdue) et données structurées JSON-LD
+(`WebApplication`). `pages.yml` publie aussi `partage.png`, l'image des aperçus de partage (1200 × 630), et
+`sitemap.xml`, déclaré à la main dans la Search Console : une page de projet GitHub Pages n'a pas accès au
+`robots.txt` de la racine du domaine.
+
 ## Licence
 
 [MIT](LICENSE). La bibliothèque jsPDF, incluse dans `badges.html`, garde ses propres mentions de licence.

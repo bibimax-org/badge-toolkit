@@ -11,6 +11,39 @@
 <meta property="og:title" content="Badge Toolkit : créer et imprimer des badges personnalisés">
 <meta property="og:description" content="Logiciel gratuit pour créer des badges ronds et des pins (25 à 75 mm) avec image et texte, et imprimer les planches A4 pour votre machine à badges. Sans installation.">
 <meta property="og:url" content="https://bibimax-org.github.io/badge-toolkit/">
+<meta property="og:site_name" content="Badge Toolkit">
+<meta property="og:image" content="https://bibimax-org.github.io/badge-toolkit/partage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Badge Toolkit : des badges ronds personnalisés et leur planche A4 à imprimer">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="google-site-verification" content="QESdJLPHQpeP_BJQX2yEewGgqgeZele6-2SBXyb2W-o">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebApplication",
+ "name": "Badge Toolkit",
+ "url": "https://bibimax-org.github.io/badge-toolkit/",
+ "description": "Logiciel gratuit pour créer des badges ronds et des pins (25 à 75 mm) avec image et texte, et imprimer les planches A4 pour votre machine à badges. Sans installation ni compte, utilisable hors connexion.",
+ "applicationCategory": "DesignApplication",
+ "operatingSystem": "Windows, Linux, macOS, Android, iPadOS",
+ "browserRequirements": "Chrome, Edge ou Firefox récent",
+ "inLanguage": "fr",
+ "isAccessibleForFree": true,
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "EUR"
+ },
+ "image": "https://bibimax-org.github.io/badge-toolkit/partage.png",
+ "license": "https://opensource.org/licenses/MIT",
+ "author": {
+  "@type": "Person",
+  "name": "Aurélien Loth"
+ },
+ "sameAs": "https://github.com/bibimax-org/badge-toolkit"
+}
+</script>
 <!-- Copyright (c) 2026 Aurélien Loth. Licence MIT : https://github.com/bibimax-org/badge-toolkit/blob/main/LICENSE -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='21' fill='%230b6472'/%3E%3Ccircle cx='22' cy='22' r='15.5' fill='%23dceef1'/%3E%3Ccircle cx='27.5' cy='15.5' r='3.6' fill='%23f5b82e'/%3E%3Cpath d='M7.6 27.8 17 17.5l7.5 8.3 3.7-3.8 8.1 6.2A15.5 15.5 0 0 1 7.6 27.8z' fill='%232f9aa8'/%3E%3Cpath d='M5.8 17A17 17 0 0 1 14 6.9' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' opacity='.75'/%3E%3C/svg%3E">
 <style>
@@ -90,6 +123,7 @@ input[type=color]{width:52px;height:36px;padding:2px;border:1px solid #9aa6b0;bo
 .hint{color:var(--muted);font-size:13px;margin:0}
 #helpOpen{margin-left:auto;width:36px;height:36px;padding:0;border-radius:50%;font-weight:700;font-size:17px}
 .empty button{pointer-events:auto;margin-top:12px}
+#intro{text-align:center;margin-top:10px}
 #help{width:min(760px,94vw);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:10px;color:var(--ink)}
 #help::backdrop{background:#1d273099}
 #help .top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:12px 20px}
@@ -199,6 +233,7 @@ body.over{outline:4px dashed var(--accent);outline-offset:-6px}
       <button id="undo" aria-label="Annuler la retouche" data-tip="Annuler (Ctrl+Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
       <button id="redo" aria-label="Rétablir la retouche" data-tip="Rétablir (Ctrl+Y)"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button>
     </div>
+    <p class="hint" id="intro">Badge Toolkit crée des badges ronds et des pins de 25 à 75 mm avec ton image et ton texte, puis la planche A4 à imprimer pour ta machine à badges. Gratuit, sans compte : tes images restent dans ton navigateur.</p>
     <div id="toolOptions" hidden>
       <p class="hint" id="toolHint"></p>
       <div class="row">
@@ -881,7 +916,7 @@ function repaint() {
 }
 function refresh() {
   const has = !!st.img, written = texts();
-  $('empty').hidden = has || written.length > 0;
+  $('empty').hidden = $('intro').hidden = has || written.length > 0;
   for (const id of ['zoom', 'center', 'fill32', 'fill44', 'pick', 'rot', 'turn']) $(id).disabled = !has;
   $('straight').disabled = !has || !st.rot;
   $('export').disabled = $('exportNew').disabled = !has && !written.length;   // un texte sur fond uni suffit
