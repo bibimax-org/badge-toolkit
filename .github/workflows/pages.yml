@@ -1,6 +1,7 @@
 name: Page publique
 
-# Publie badges.html, et rien d'autre, sur GitHub Pages à chaque fusion dans main.
+# Publie sur GitHub Pages, à chaque fusion dans main, badges.html (en index.html) et les deux fichiers
+# lus par les moteurs de recherche et les aperçus de partage : partage.png (og:image) et sitemap.xml.
 # Sans effet si le dépôt redevient privé : l'offre gratuite n'y permet pas GitHub Pages.
 on:
   push:
@@ -26,7 +27,7 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: mkdir site && cp badges.html site/index.html
+      - run: mkdir site && cp badges.html site/index.html && cp partage.png site/ && cp sitemap.xml site/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
