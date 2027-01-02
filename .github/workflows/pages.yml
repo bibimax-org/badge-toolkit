@@ -14,22 +14,30 @@ permissions:
 concurrency: pages
 
 jobs:
-  publier:
+  # Deux jobs : dans un seul, deploy-pages cherche souvent l'artefact avant qu'il soit visible et
+  # échoue (« No artifacts named "github-pages" », actions/deploy-pages#451). Relancer ce job ne
+  # répare pas : la relance ajoute un second artefact. Relancer tout le workflow (Run workflow).
+  construire:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: mkdir site && cp badges.html site/index.html && cp partage.png site/ && cp sitemap.xml site/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         id: pages
