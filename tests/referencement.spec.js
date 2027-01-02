@@ -48,3 +48,16 @@ test('référencement : pages.yml publie la page, l\'image de partage et le plan
   const plan = fs.readFileSync(racine('sitemap.xml'), 'utf8');
   expect(plan).toContain(`<loc>${ADRESSE}</loc>`);
 });
+
+/* Dans un même job, deploy-pages cherche souvent l'artefact avant qu'il soit visible
+   (actions/deploy-pages#451) : l'envoi et le déploiement doivent être deux jobs. */
+test('publication : envoi et déploiement de la page dans deux jobs distincts', async () => {
+  const flux = fs.readFileSync(racine('.github/workflows/pages.yml'), 'utf8');
+  const jobs = flux.slice(flux.indexOf('\njobs:\n')).split(/\n  (?=[a-z-]+:\n)/).slice(1);
+  const envoi = jobs.find(j => j.includes('actions/upload-pages-artifact@'));
+  const deploiement = jobs.find(j => j.includes('actions/deploy-pages@'));
+  expect(envoi).toBeTruthy();
+  expect(deploiement).toBeTruthy();
+  expect(deploiement).not.toBe(envoi);
+  expect(deploiement).toContain(`needs: ${envoi.split(':')[0]}`);
+});
